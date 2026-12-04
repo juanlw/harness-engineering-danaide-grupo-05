@@ -13,6 +13,9 @@ en lo que se defina acá.
 Un ticket tiene: identificador único, cliente, categoría, prioridad, descripción, estado, nivel y fecha de
 creación. Al crearse queda sin asignar (la asignación es MDA-2).
 
+La prioridad es un conjunto cerrado: Alta, Baja, Media y Crítica. La descripción tiene como máximo 100
+caracteres. El cliente se identifica mediante un login: quien consulta y lista es quien inició sesión.
+
 Todos los datos son sintéticos y las fechas van en UTC, en formato ISO 8601 (ver `constitution.md`).
 
 ## Historias
@@ -32,32 +35,36 @@ Todos los datos son sintéticos y las fechas van en UTC, en formato ISO 8601 (ve
   ISO 8601.
 - **R5.** Si a la solicitud de creación le falta cliente, categoría, prioridad o descripción, entonces el
   sistema deberá rechazarla sin crear el ticket e indicar qué campos faltan.
-- **R6.** Cuando un cliente consulta por su identificador un ticket propio que existe, el sistema deberá
-  devolver su cliente, categoría, prioridad, descripción, estado, nivel y fecha de creación.
+- **R6.** Cuando el cliente que inició sesión consulta por identificador un ticket propio que existe, el
+  sistema deberá devolver su cliente, categoría, prioridad, descripción, estado, nivel y fecha de creación.
 - **R7.** Si se consulta un identificador de ticket que no existe, entonces el sistema deberá indicar que el
   ticket no existe, sin devolver datos.
-- **R8.** Cuando un cliente solicita el listado de tickets, el sistema deberá devolver únicamente los tickets
-  de ese cliente.
-- **R9.** Cuando un cliente sin tickets solicita el listado, el sistema deberá devolver un listado vacío.
+- **R8.** Cuando el cliente que inició sesión solicita el listado de tickets, el sistema deberá devolver
+  únicamente los tickets de ese cliente.
+- **R9.** Cuando el cliente que inició sesión no tiene tickets y solicita el listado, el sistema deberá
+  devolver un listado vacío.
+- **R10.** Si la prioridad no es Alta, Baja, Media ni Crítica, entonces el sistema deberá rechazar la
+  solicitud de creación sin crear el ticket.
+- **R11.** Si la descripción supera los 100 caracteres, entonces el sistema deberá rechazar la solicitud de
+  creación sin crear el ticket.
+- **R12.** Si el cliente que inició sesión consulta un ticket que existe y pertenece a otro cliente, entonces
+  el sistema deberá rechazar la consulta con código 403, sin devolver datos del ticket.
 
 ## Fuera de alcance
 
 - Asignar y responder tickets (MDA-2), cerrar (MDA-3), escalar de nivel (MDA-5), SLA y vencimientos
   (MDA-4 y MDA-6) y reportes (MDA-7).
-- Ver tickets de otros clientes: roles de atención y de operaciones, y sus permisos.
+- Roles de atención y de operaciones, y sus permisos. La consulta de un cliente al ticket de otro cliente
+  queda en R12.
 - Filtros, orden y paginación del listado.
 - Modificar o eliminar tickets.
-- Validar los valores de categoría y de prioridad (ver preguntas abiertas).
+- Validar los valores de categoría (ver preguntas abiertas).
 - Decisiones de stack, esquema de datos y forma de los endpoints: se resuelven en el plan, no en este spec.
+  El código 403 de R12 ya está decidido.
 
 ## Preguntas abiertas
 
-1. ¿Cuáles son las prioridades válidas? Mientras no se definan, el sistema no puede rechazar una prioridad
-   inválida. MDA-4 las necesita para definir los SLA.
-2. ¿Las categorías son texto libre o un conjunto cerrado? Mismo efecto: sin esto no hay criterio de rechazo
-   por categoría inválida.
-3. ¿Cómo se identifica al cliente que consulta? R6 y R8 suponen un cliente autenticado; falta definir si el
-   campo «cliente» de la creación debe coincidir con él o se toma de la autenticación.
-4. ¿Qué responde el sistema al consultar el ticket existente de otro cliente? ¿Igual que uno inexistente
-   (R7) o un rechazo por falta de permiso?
-5. ¿Hay longitud mínima o máxima de la descripción?
+1. ¿Las categorías son texto libre o un conjunto cerrado? Sin esto no hay criterio de rechazo por categoría
+   inválida.
+2. Al crear el ticket, ¿el campo «cliente» tiene que coincidir con quien inició sesión, o el cliente se toma
+   del login?

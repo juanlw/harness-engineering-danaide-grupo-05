@@ -17,9 +17,26 @@ from pathlib import Path
 # Comando de tests. El verificador le agrega --junitxml=<archivo> al final.
 # Con Docker, por ejemplo: ['docker', 'compose', 'run', '--rm', '-v', '{tmp}:/tmp/cierre', 'api',
 # 'pytest', 'tests', '-q'] y REPORTE_EN_CONTENEDOR = '/tmp/cierre/pytest.xml'.
-COMANDO_TESTS = [sys.executable, '-m', 'pytest', 'tests', '-q']
+COMANDO_TESTS = [
+    'docker', 'compose', 'run', '--rm', '-v', '{tmp}:/tmp/cierre', 'api', 'pytest', 'tests', '-q',
+]
 CARPETA_TESTS = 'tests'
-REPORTE_EN_CONTENEDOR = None  # ruta del reporte vista desde el comando, si no corre local
+REPORTE_EN_CONTENEDOR = '/tmp/cierre/pytest.xml'
+
+
+def comando_de_tests(root):
+    """Usa Docker cuando el repo tiene compose. Un repo temporal sin compose sigue en pytest local."""
+    if (root / 'docker-compose.yml').is_file():
+        return COMANDO_TESTS, REPORTE_EN_CONTENEDOR
+    return [sys.executable, '-m', 'pytest', 'tests', '-q'], None
+
+
+def ruta_docker(ruta):
+    """Docker Desktop en Windows lee el origen del volumen como /c/Users/..."""
+    texto = Path(ruta).resolve().as_posix()
+    if len(texto) >= 2 and texto[1] == ':':
+        return '/' + texto[0].lower() + texto[2:]
+    return texto
 
 # Un criterio es una línea que empieza con R<n> seguido de punto, dos puntos, guion o negrita:
 # «- **R1.** …», «- R1. …», «**R1. Creación:** …», «- **R1 — H4:** …», «R1. …».
@@ -72,8 +89,10 @@ def main():
     detalle = f'con test por nombre: {lista(con_nombre)}; sin test: {lista(expected - con_nombre)}'
     with tempfile.TemporaryDirectory(prefix='cierre-fase-') as tmp:
         report = Path(tmp) / 'pytest.xml'
-        destino = REPORTE_EN_CONTENEDOR or str(report)
-        comando = [parte.replace('{tmp}', tmp) for parte in COMANDO_TESTS] + [f'--junitxml={destino}']
+        comando_base, reporte_contenedor = comando_de_tests(root)
+        destino = reporte_contenedor or str(report)
+        montaje = ruta_docker(tmp) if reporte_contenedor else tmp
+        comando = [parte.replace('{tmp}', montaje) for parte in comando_base] + [f'--junitxml={destino}']
         try:
             result = subprocess.run(comando, cwd=root, check=False)
         except OSError as exc:

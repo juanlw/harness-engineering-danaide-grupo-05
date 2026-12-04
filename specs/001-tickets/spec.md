@@ -14,7 +14,8 @@ Un ticket tiene: identificador único, cliente, categoría, prioridad, descripci
 creación. Al crearse queda sin asignar (la asignación es MDA-2).
 
 La prioridad es un conjunto cerrado: Alta, Baja, Media y Crítica. La descripción tiene como máximo 100
-caracteres. El cliente se identifica mediante un login: quien consulta y lista es quien inició sesión.
+caracteres. El cliente se identifica mediante un login: quien consulta y lista es quien inició sesión. Al
+crear, el campo «cliente» se envía y tiene que coincidir con quien inició sesión.
 
 Todos los datos son sintéticos y las fechas van en UTC, en formato ISO 8601 (ver `constitution.md`).
 
@@ -49,6 +50,8 @@ Todos los datos son sintéticos y las fechas van en UTC, en formato ISO 8601 (ve
   creación sin crear el ticket.
 - **R12.** Si el cliente que inició sesión consulta un ticket que existe y pertenece a otro cliente, entonces
   el sistema deberá rechazar la consulta con código 403, sin devolver datos del ticket.
+- **R13.** Si el campo «cliente» de la creación no coincide con quien inició sesión, entonces el sistema
+  deberá rechazar la solicitud sin crear el ticket.
 
 ## Fuera de alcance
 
@@ -66,5 +69,3 @@ Todos los datos son sintéticos y las fechas van en UTC, en formato ISO 8601 (ve
 
 1. ¿Las categorías son texto libre o un conjunto cerrado? Sin esto no hay criterio de rechazo por categoría
    inválida.
-2. Al crear el ticket, ¿el campo «cliente» tiene que coincidir con quien inició sesión, o el cliente se toma
-   del login?

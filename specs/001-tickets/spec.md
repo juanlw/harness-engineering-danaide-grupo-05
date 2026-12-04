@@ -13,9 +13,10 @@ en lo que se defina acá.
 Un ticket tiene: identificador único, cliente, categoría, prioridad, descripción, estado, nivel y fecha de
 creación. Al crearse queda sin asignar (la asignación es MDA-2).
 
-La prioridad es un conjunto cerrado: Alta, Baja, Media y Crítica. La descripción tiene como máximo 100
-caracteres. El cliente se identifica mediante un login: quien consulta y lista es quien inició sesión. Al
-crear, el campo «cliente» se envía y tiene que coincidir con quien inició sesión.
+La prioridad es un conjunto cerrado: Alta, Baja, Media y Crítica. La categoría es otro conjunto cerrado, distinto
+del estado: Abierto, Cerrado y En proceso. La descripción tiene como máximo 100 caracteres. El cliente se
+identifica mediante un login: quien consulta y lista es quien inició sesión. Al crear, el campo «cliente» se
+envía y tiene que coincidir con quien inició sesión.
 
 Todos los datos son sintéticos y las fechas van en UTC, en formato ISO 8601 (ver `constitution.md`).
 
@@ -52,6 +53,8 @@ Todos los datos son sintéticos y las fechas van en UTC, en formato ISO 8601 (ve
   el sistema deberá rechazar la consulta con código 403, sin devolver datos del ticket.
 - **R13.** Si el campo «cliente» de la creación no coincide con quien inició sesión, entonces el sistema
   deberá rechazar la solicitud sin crear el ticket.
+- **R14.** Si la categoría no es Abierto, Cerrado ni En proceso, entonces el sistema deberá rechazar la
+  solicitud de creación sin crear el ticket.
 
 ## Fuera de alcance
 
@@ -61,11 +64,9 @@ Todos los datos son sintéticos y las fechas van en UTC, en formato ISO 8601 (ve
   queda en R12.
 - Filtros, orden y paginación del listado.
 - Modificar o eliminar tickets.
-- Validar los valores de categoría (ver preguntas abiertas).
 - Decisiones de stack, esquema de datos y forma de los endpoints: se resuelven en el plan, no en este spec.
   El código 403 de R12 ya está decidido.
 
 ## Preguntas abiertas
 
-1. ¿Las categorías son texto libre o un conjunto cerrado? Sin esto no hay criterio de rechazo por categoría
-   inválida.
+Ninguna.

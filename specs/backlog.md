@@ -1,0 +1,12 @@
+# Backlog
+
+Fases en orden de implementación, una por historia de Jira. Se marca la casilla al mergear la fase.
+El número de la fase no es el número de la historia: el orden lo decide el equipo.
+
+- [ ] 001 – MDA-1 – Crear y consultar tickets (`specs/001-tickets`)
+- [ ] 002 – MDA-2 – Asignar y responder tickets (`specs/002-asignar-responder`)
+- [ ] 003 – MDA-3 – Cerrar tickets (`specs/003-cerrar`)
+- [ ] 004 – MDA-5 – Escalar de nivel (1, 2 y 3) (`specs/004-escalar`)
+- [ ] 005 – MDA-4 – SLA por prioridad: vencimientos de primera respuesta y de resolución (`specs/005-sla`)
+- [ ] 006 – MDA-6 – SLA vencido: marcar el ticket y escalarlo (`specs/006-sla-vencido`)
+- [ ] 007 – MDA-7 – Reportes para operaciones: abiertos por nivel y cumplimiento de SLA (`specs/007-reportes`)

@@ -19,10 +19,11 @@ API para gestionar tickets de soporte con SLA y escalamiento. Misión, stack, ca
 
 ## Cómo se corre
 
-- Cierre de fase: `python .cursor/skills/cerrar-fase/verificar_cierre.py`. Ese script corre `python -m pytest tests -q` (`COMANDO_TESTS`). La carpeta `tests/` de la app todavía no existe.
+- App y tests: `docker compose run --rm api pytest -q` (stack en `docker-compose.yml` y `Dockerfile`).
+- Cierre de fase: `python .cursor/skills/cerrar-fase/verificar_cierre.py`. Ese script corre los tests vía Docker Compose (`COMANDO_TESTS`) sobre `tests/`.
 - Tests del verificador: `python -m pytest .cursor/skills/cerrar-fase/tests -q`.
 
-Lint y arranque de la app no están en el repo. Preguntar el comando; no inventarlo. La constitución pide pytest dentro de Docker Compose y todavía no hay Compose ni `Dockerfile`.
+Lint y otros comandos de arranque no están documentados acá: preguntar; no inventarlos.
 
 ## Cómo trabajamos
 

@@ -173,7 +173,17 @@ def test_r14_requests_without_login_are_rejected(client):
     created = client.post("/tickets", json=ticket_body())
     listed = client.get("/tickets")
     missing = client.get(f"/tickets/{uuid.uuid4()}")
+    bad = {"Authorization": "Bearer no-es-un-token"}
+    bad_create = client.post("/tickets", json=ticket_body(description="con token malo"), headers=bad)
+    bad_list = client.get("/tickets", headers=bad)
+    bad_get = client.get(f"/tickets/{uuid.uuid4()}", headers=bad)
 
     assert created.status_code == 401
     assert listed.status_code == 401
     assert missing.status_code == 401
+    assert bad_create.status_code == 401
+    assert bad_list.status_code == 401
+    assert bad_get.status_code == 401
+
+    owner = login(client, "cliente-a")
+    assert client.get("/tickets", headers=owner).json() == []

@@ -190,7 +190,8 @@ def test_r9_client_cannot_assign_or_respond(client):
 
 
 def test_r10_unauthenticated_assign_respond_and_agent_get_are_rejected(client):
-    created, _ = create_owned_ticket(client)
+    created, owner = create_owned_ticket(client)
+    bad = {"Authorization": "Bearer no-es-un-token"}
 
     assigned = client.post(
         f"/tickets/{created['id']}/assign",
@@ -201,10 +202,47 @@ def test_r10_unauthenticated_assign_respond_and_agent_get_are_rejected(client):
         json={"text": "sin login"},
     )
     missing = client.get(f"/tickets/{created['id']}")
+    bad_assign = client.post(
+        f"/tickets/{created['id']}/assign",
+        json={"assignee": "agente-1"},
+        headers=bad,
+    )
+    bad_respond = client.post(
+        f"/tickets/{created['id']}/responses",
+        json={"text": "token malo"},
+        headers=bad,
+    )
+    bad_get = client.get(f"/tickets/{created['id']}", headers=bad)
 
     assert assigned.status_code == 401
     assert answered.status_code == 401
     assert missing.status_code == 401
+    assert bad_assign.status_code == 401
+    assert bad_respond.status_code == 401
+    assert bad_get.status_code == 401
+    refreshed = client.get(f"/tickets/{created['id']}", headers=owner).json()
+    assert refreshed["assignee"] is None
+    assert refreshed["status"] == "abierto"
+    assert refreshed["responses"] == []
+
+
+def test_assign_rejects_already_assigned_ticket(client):
+    created, _ = create_owned_ticket(client)
+    agent = login(client, "agente-1", role="agent")
+    first = client.post(
+        f"/tickets/{created['id']}/assign",
+        json={"assignee": "agente-1"},
+        headers=agent,
+    )
+    second = client.post(
+        f"/tickets/{created['id']}/assign",
+        json={"assignee": "agente-2"},
+        headers=agent,
+    )
+
+    assert first.status_code == 200
+    assert second.status_code == 400
+    assert client.get(f"/tickets/{created['id']}", headers=agent).json()["assignee"] == "agente-1"
 
 
 def test_r11_invalid_response_text_is_rejected(client):

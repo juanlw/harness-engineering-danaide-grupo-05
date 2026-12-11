@@ -165,8 +165,13 @@ def assign(ticket_id: str, body: dict = Body(...), user: dict = Depends(current_
     if user["role"] != "agent":
         return reject(400, "solo un agente puede asignar")
     parsed = parse_ticket_id(ticket_id)
-    if parsed is None or get_ticket(parsed) is None:
+    if parsed is None:
         raise HTTPException(status_code=404, detail="el ticket no existe")
+    current = get_ticket(parsed)
+    if current is None:
+        raise HTTPException(status_code=404, detail="el ticket no existe")
+    if current["assignee"] is not None:
+        return reject(400, "el ticket ya está asignado")
     missing = missing_fields(body, ("assignee",))
     if missing:
         return JSONResponse(status_code=400, content={"missing": missing})

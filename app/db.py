@@ -3,7 +3,8 @@ import os
 import psycopg
 from psycopg.rows import dict_row
 
-COLUMNS = "id, client, category, priority, description, status, level, created_at"
+COLUMNS = "id, client, category, priority, description, status, level, created_at, assignee"
+RESPONSE_COLUMNS = "id, ticket_id, author, text, created_at"
 
 
 def connect():
@@ -22,6 +23,24 @@ def init_db() -> None:
                 description text NOT NULL,
                 status text NOT NULL,
                 level integer NOT NULL,
+                created_at timestamptz NOT NULL,
+                assignee text
+            )
+            """
+        )
+        conn.execute(
+            """
+            ALTER TABLE tickets
+            ADD COLUMN IF NOT EXISTS assignee text
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS responses (
+                id uuid PRIMARY KEY,
+                ticket_id uuid NOT NULL REFERENCES tickets(id),
+                author text NOT NULL,
+                text text NOT NULL,
                 created_at timestamptz NOT NULL
             )
             """
@@ -30,18 +49,18 @@ def init_db() -> None:
 
 def truncate_tickets() -> None:
     with connect() as conn:
-        conn.execute("TRUNCATE tickets")
+        conn.execute("TRUNCATE responses, tickets")
 
 
-def insert_ticket(ticket_id, client, category, priority, description, status, level, created_at):
+def insert_ticket(ticket_id, client, category, priority, description, status, level, created_at, assignee=None):
     with connect() as conn:
         return conn.execute(
             f"""
             INSERT INTO tickets ({COLUMNS})
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING {COLUMNS}
             """,
-            (ticket_id, client, category, priority, description, status, level, created_at),
+            (ticket_id, client, category, priority, description, status, level, created_at, assignee),
         ).fetchone()
 
 
@@ -58,4 +77,42 @@ def list_tickets(client):
         return conn.execute(
             f"SELECT {COLUMNS} FROM tickets WHERE client = %s ORDER BY created_at, id",
             (client,),
+        ).fetchall()
+
+
+def assign_ticket(ticket_id, assignee, status):
+    with connect() as conn:
+        return conn.execute(
+            f"""
+            UPDATE tickets
+            SET assignee = %s, status = %s
+            WHERE id = %s
+            RETURNING {COLUMNS}
+            """,
+            (assignee, status, ticket_id),
+        ).fetchone()
+
+
+def insert_response(response_id, ticket_id, author, text, created_at):
+    with connect() as conn:
+        return conn.execute(
+            f"""
+            INSERT INTO responses ({RESPONSE_COLUMNS})
+            VALUES (%s, %s, %s, %s, %s)
+            RETURNING {RESPONSE_COLUMNS}
+            """,
+            (response_id, ticket_id, author, text, created_at),
+        ).fetchone()
+
+
+def list_responses(ticket_id):
+    with connect() as conn:
+        return conn.execute(
+            f"""
+            SELECT {RESPONSE_COLUMNS}
+            FROM responses
+            WHERE ticket_id = %s
+            ORDER BY created_at ASC, id ASC
+            """,
+            (ticket_id,),
         ).fetchall()

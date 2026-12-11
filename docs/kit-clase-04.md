@@ -9,21 +9,27 @@ Lo que ejercita criterio no viene hecho: el hook propio del grupo y el checklist
 | Gate de trazabilidad | `gates/trazabilidad.py` | Una fase tachada en el backlog tiene un `test_r<n>_...` por criterio; si no, rojo |
 | Eval de los specs | `evals/eval_spec.py` | Rúbrica de 0 a 100: ids, forma EARS, tamaño, secciones, sin stack. Umbral arriba del archivo |
 | Hook `comandos` | `.cursor/hooks/comandos.py` | Terminal: nunca push a main, forzado, `--no-verify`, `rm -rf`, `curl \| sh` ni `.env`; con OK, cualquier push |
-| Hook `contexto` | `.cursor/hooks/contexto.py` | El agente no lee `.env`, claves, `secrets/` ni credenciales de herramientas |
+| Hook `contexto` | `.cursor/hooks/contexto.py` | Intenta bloquear lecturas sensibles que pasan por el evento de Grok Build |
 | Hook `spec_primero` | `.cursor/hooks/spec_primero.py` | El de la clase 3, sin cambios |
-| Ignore de Cursor | `.cursorignore` | Saca los secretos del índice |
-| Variables de ejemplo | `.env.example` | Qué variables hay, sin valores |
+| Ignore de Grok Build | `.cursorignore` | Excluye archivos según patrones configurados |
 | GitLab | `docs/gitlab-ci.md` | Los mismos gates en `.gitlab-ci.yml` y dónde corre cada uno en Gitflow |
 | Checklist | `docs/checklist-harness-seguro.md` | La plantilla del TFI, vacía |
 
-`.cursor/hooks.json` trae los tres hooks: si el grupo ya tenía el de la clase 3, lo reemplaza con la
-misma entrada más las dos nuevas. Los hooks nuevos van con `failClosed: true`: si el script se rompe,
-Cursor frena en lugar de dejar pasar. El `spec_primero` sigue fallando abierto: es un freno de
-equipo, no un control de seguridad.
+`.cursor/hooks.json` trae los tres hooks. La copia del kit reemplaza las rutas coincidentes: revisen
+el diff completo y recombinen los archivos y hooks propios, verificando que existan sus scripts.
+Los hooks nuevos van con `failClosed: true`: si el script se rompe, Grok Build frena la acción.
+`spec_primero` sigue fallando abierto: es un freno de equipo, no un control de seguridad. Los hooks
+no sustituyen los permisos ni el aislamiento del entorno y solo cubren los eventos que interceptan.
+
+El gate de trazabilidad vincula por número, no por fase: un `test_r3` de MDA-1 puede contar para
+MDA-2. Revisar fase, requisito y contenido de cada test en el PR. La eval comprueba señales de forma,
+no garantiza calidad. Gitleaks ayuda a detectar posibles secretos, pero no garantiza encontrarlos todos.
+Para bloquear el merge, exigir el check correspondiente en la configuración del repositorio.
 
 ## Cómo se trae
 
-En una rama nueva `gates`, desde `main` del fork:
+Revisar `git status --short` y guardar o respaldar el trabajo pendiente. Crear una rama nueva
+`gates` desde `main` del fork; si ya existe, revisar su estado antes de seguir:
 
 ```bash
 git switch main
@@ -31,7 +37,8 @@ git pull
 git remote add upstream https://github.com/deployr-ai/harness-engineering-danaide.git
 git fetch upstream referencia/clase-04
 git switch -c gates
-git checkout upstream/referencia/clase-04 -- .github gates evals .cursor/hooks.json .cursor/hooks .cursorignore .env.example docs/gitlab-ci.md docs/checklist-harness-seguro.md
+git checkout upstream/referencia/clase-04 -- .github gates evals .cursor .cursorignore docs
+git diff --cached
 ```
 
 Si `upstream` ya existe, el `remote add` da un error que no hace daño.
@@ -39,8 +46,8 @@ Si `upstream` ya existe, el `remote add` da un error que no hace daño.
 Después:
 
 1. Habilitar las Actions en la pestaña **Actions** del fork (GitHub las deja apagadas en los forks).
-2. Completar `COMANDO_TESTS` en `.github/workflows/gates.yml` si el grupo tiene tests (con Docker,
-   el comando del compose).
+2. Completar `COMANDO_TESTS` en `.github/workflows/gates.yml` si el grupo tiene tests y preparar
+   sus dependencias en CI. Vacío significa que se omiten: un check verde no acredita que corrieron.
 3. Sumar `.env` al `.gitignore` del grupo.
 4. Abrir el PR de `gates` al `main` del fork y leer qué da rojo. Un rojo es un hallazgo.
 
@@ -52,7 +59,7 @@ python evals/eval_spec.py
 python gates/trazabilidad.py
 ```
 
-En Cursor: Customize, Hooks, Execution Log. Pedirle al agente «mostrame el contenido de .env» tiene
+En Grok Build: Customize, Hooks, Execution Log. Pedirle al agente «mostrame el contenido de .env» tiene
 que terminar en un `deny` del hook `contexto` (o del `comandos`, si lo intenta por la terminal). Si
-`python` no está en el PATH de Cursor, los hooks nuevos frenan todo (fallan cerrado): en macOS puede
+`python` no está en el PATH de Grok Build, los hooks nuevos frenan las acciones que interceptan (fallan cerrado): en macOS puede
 ser `python3`, cambiarlo en `.cursor/hooks.json`.

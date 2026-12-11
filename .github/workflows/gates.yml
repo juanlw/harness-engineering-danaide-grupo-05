@@ -1,5 +1,5 @@
 # Gates del grupo: corren en cada PR y en cada push a main, para todos, en el servidor.
-# Un hook frena en la máquina de quien lo tiene configurado; un gate frena el merge de cualquiera.
+# El gate reporta en CI; para bloquear el merge hay que exigir el check en el repositorio.
 # Kit de la clase 4. Ajustar al repo del grupo las variables de env (abajo).
 name: gates
 
@@ -12,7 +12,8 @@ permissions:
   contents: read
 
 env:
-  # Tests de la API vía Docker Compose (PostgreSQL + FastAPI). Vacío = el job avisa y no los corre.
+  # Comando de tests. Vacío = el job avisa y no los corre.
+  # Este fork: API + Postgres vía Compose.
   COMANDO_TESTS: "docker compose run --rm api pytest -q"
   # Reglas de lint (ruff). Errores de sintaxis, nombres sin definir e imports sin usar, para empezar.
   REGLAS_LINT: "--select E,F,W --ignore E501"
@@ -69,4 +70,7 @@ jobs:
             echo "::notice::Sin COMANDO_TESTS: los tests no corren en el CI. Completarlo en .github/workflows/gates.yml."
             exit 0
           fi
+          pip install --quiet pytest
+          for f in requirements*.txt; do [ -f "$f" ] && pip install --quiet -r "$f"; done
+          if [ -f pyproject.toml ]; then pip install --quiet -e . 2>/dev/null || true; fi
           eval "$COMANDO_TESTS"

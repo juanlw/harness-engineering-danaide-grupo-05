@@ -1,10 +1,10 @@
 # Los mismos gates en GitLab
 
 El sandbox vive en GitHub y los gates corren con Actions (`.github/workflows/gates.yml`). En un
-GitLab propio, los mismos cuatro gates van en un `.gitlab-ci.yml`. Este archivo es para leer y llevar,
-no corre en el sandbox.
+GitLab propio, los mismos cuatro gates pueden configurarse en un `.gitlab-ci.yml`. Este ejemplo es
+para adaptar al flujo y al entorno del grupo; no corre en el sandbox.
 
-## Dónde corre cada gate en Gitflow
+## Ejemplo de gates en Gitflow
 
 | Momento | Rama | Qué corre | Quién frena |
 |---|---|---|---|
@@ -14,9 +14,8 @@ no corre en el sandbox.
 | Antes de UAT | `release/*` desplegada en el entorno de UAT | lo que valida el negocio | una persona |
 | Merge a `main` | `release/*` → `main` | los gates otra vez, sobre lo que se despliega | el pipeline + la aprobación del MR |
 
-La idea: a QA llega trabajo que ya pasó los gates. QA deja de encontrar lo que una máquina encuentra
-sola (un criterio sin test, un secreto commiteado, un import roto) y se dedica a lo que solo encuentra
-una persona.
+La idea es que QA reciba trabajo que pasó los controles configurados y pueda explorar también los
+casos que esos controles no cubren. Las ramas y los momentos de ejecución dependen del flujo del equipo.
 
 ## `.gitlab-ci.yml` equivalente
 
@@ -66,7 +65,14 @@ tests-y-lint:
   script:
     - pip install --quiet ruff
     - ruff check $REGLAS_LINT .
-    - if [ -n "$COMANDO_TESTS" ]; then eval "$COMANDO_TESTS"; else echo "Sin COMANDO_TESTS"; fi
+    - |
+      if [ -n "$COMANDO_TESTS" ]; then
+        pip install --quiet pytest
+        for f in requirements*.txt; do [ -f "$f" ] && pip install --quiet -r "$f"; done
+        eval "$COMANDO_TESTS"
+      else
+        echo "Sin COMANDO_TESTS: no se ejecutaron tests"
+      fi
 ```
 
 Para que el pipeline frene el merge, en el proyecto: Settings, Merge requests, «Pipelines must
@@ -74,5 +80,7 @@ succeed», y `develop` y `main` como ramas protegidas (nadie pushea directo). Gi
 plantilla de detección de secretos (`Jobs/Secret-Detection.gitlab-ci.yml`); qué incluye depende de la
 edición y la versión de cada instalación: a verificar en la suya.
 
-Con un runner propio (on-premise), el código y los resultados no salen de la red. Las imágenes
-(`python`, `gitleaks`) se pueden espejar en el registry interno.
+Un runner propio puede ejecutar los jobs dentro de la red. Para saber qué datos salen hay que revisar
+también dónde corre GitLab, los logs, las dependencias y los servicios externos. Las imágenes (`python`,
+`gitleaks`) se pueden espejar en el registry interno. Cada grupo debe preparar las dependencias de sus
+tests y, si usa Compose, un entorno CI compatible; un comando configurado no lo garantiza por sí solo.

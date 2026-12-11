@@ -17,8 +17,8 @@ def empty_tickets(client):
     yield
 
 
-def login(client: TestClient, name: str) -> dict[str, str]:
-    response = client.post("/login", json={"client": name})
+def login(client: TestClient, name: str, role: str = "client") -> dict[str, str]:
+    response = client.post("/login", json={"client": name, "role": role})
     assert response.status_code == 200, response.text
     return {"Authorization": f"Bearer {response.json()['token']}"}
 

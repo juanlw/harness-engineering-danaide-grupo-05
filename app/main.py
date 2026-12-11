@@ -5,15 +5,25 @@ from datetime import datetime, timezone
 from fastapi import Body, Depends, FastAPI, Header, HTTPException
 from fastapi.responses import JSONResponse
 
-from app.auth import client_from_token, issue_token
-from app.db import get_ticket, init_db, insert_ticket, list_tickets
+from app.auth import ROLES, issue_token, user_from_token
+from app.db import (
+    assign_ticket,
+    get_ticket,
+    init_db,
+    insert_response,
+    insert_ticket,
+    list_responses,
+    list_tickets,
+)
 
 PRIORITIES = frozenset({"Alta", "Baja", "Media", "Crítica"})
 CATEGORIES = frozenset({"Abierto", "Cerrado", "En proceso"})
 REQUIRED_FIELDS = ("category", "priority", "description")
 STATUS_OPEN = "abierto"
+STATUS_IN_PROGRESS = "en proceso"
 INITIAL_LEVEL = 1
 MAX_DESCRIPTION_LENGTH = 100
+MAX_RESPONSE_LENGTH = 100
 
 
 @asynccontextmanager
@@ -32,8 +42,18 @@ def to_iso8601(moment: datetime) -> str:
     return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def ticket_json(row) -> dict:
+def response_json(row) -> dict:
     return {
+        "id": str(row["id"]),
+        "ticket_id": str(row["ticket_id"]),
+        "author": row["author"],
+        "text": row["text"],
+        "created_at": to_iso8601(row["created_at"]),
+    }
+
+
+def ticket_json(row, responses=None) -> dict:
+    payload = {
         "id": str(row["id"]),
         "client": row["client"],
         "category": row["category"],
@@ -42,29 +62,40 @@ def ticket_json(row) -> dict:
         "status": row["status"],
         "level": row["level"],
         "created_at": to_iso8601(row["created_at"]),
+        "assignee": row["assignee"],
     }
+    if responses is not None:
+        payload["responses"] = [response_json(item) for item in responses]
+    return payload
 
 
-def missing_fields(body: dict) -> list[str]:
+def missing_fields(body: dict, fields: tuple[str, ...]) -> list[str]:
     missing = []
-    for field in REQUIRED_FIELDS:
+    for field in fields:
         value = body.get(field)
         if not isinstance(value, str) or value == "":
             missing.append(field)
     return missing
 
 
-def current_client(authorization: str | None = Header(default=None)) -> str:
+def current_user(authorization: str | None = Header(default=None)) -> dict:
     if authorization is None or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="login requerido")
-    name = client_from_token(authorization.removeprefix("Bearer ").strip())
-    if name is None:
+    user = user_from_token(authorization.removeprefix("Bearer ").strip())
+    if user is None:
         raise HTTPException(status_code=401, detail="login requerido")
-    return name
+    return user
 
 
 def reject(status_code: int, detail: str) -> JSONResponse:
     return JSONResponse(status_code=status_code, content={"detail": detail})
+
+
+def parse_ticket_id(ticket_id: str):
+    try:
+        return uuid.UUID(ticket_id)
+    except ValueError:
+        return None
 
 
 @app.post("/login")
@@ -74,12 +105,17 @@ def login(body: dict = Body(default=None)):
     name = body.get("client")
     if not isinstance(name, str) or name == "":
         return JSONResponse(status_code=400, content={"missing": ["client"]})
-    return {"token": issue_token(name), "client": name}
+    role = body.get("role", "client")
+    if role not in ROLES:
+        return reject(400, "rol inválido")
+    return {"token": issue_token(name, role), "client": name, "role": role}
 
 
 @app.post("/tickets")
-def create_ticket(body: dict = Body(...), session_client: str = Depends(current_client)):
-    missing = missing_fields(body)
+def create_ticket(body: dict = Body(...), user: dict = Depends(current_user)):
+    if user["role"] != "client":
+        return reject(400, "solo un cliente puede crear tickets")
+    missing = missing_fields(body, REQUIRED_FIELDS)
     if missing:
         return JSONResponse(status_code=400, content={"missing": missing})
     if body["category"] not in CATEGORIES:
@@ -90,7 +126,7 @@ def create_ticket(body: dict = Body(...), session_client: str = Depends(current_
         return reject(400, "la descripción supera los 100 caracteres")
     row = insert_ticket(
         uuid.uuid4(),
-        session_client,
+        user["name"],
         body["category"],
         body["priority"],
         body["description"],
@@ -102,17 +138,73 @@ def create_ticket(body: dict = Body(...), session_client: str = Depends(current_
 
 
 @app.get("/tickets/{ticket_id}")
-def read_ticket(ticket_id: str, session_client: str = Depends(current_client)):
-    try:
-        parsed = uuid.UUID(ticket_id)
-    except ValueError:
-        raise HTTPException(status_code=404, detail="el ticket no existe") from None
-    row = get_ticket(parsed)
-    if row is None or row["client"] != session_client:
+def read_ticket(ticket_id: str, user: dict = Depends(current_user)):
+    parsed = parse_ticket_id(ticket_id)
+    if parsed is None:
         raise HTTPException(status_code=404, detail="el ticket no existe")
-    return ticket_json(row)
+    row = get_ticket(parsed)
+    if row is None:
+        raise HTTPException(status_code=404, detail="el ticket no existe")
+    if user["role"] == "client" and row["client"] != user["name"]:
+        raise HTTPException(status_code=404, detail="el ticket no existe")
+    if user["role"] not in ROLES:
+        raise HTTPException(status_code=401, detail="login requerido")
+    responses = list_responses(parsed)
+    return ticket_json(row, responses=responses)
 
 
 @app.get("/tickets")
-def read_tickets(session_client: str = Depends(current_client)):
-    return [ticket_json(row) for row in list_tickets(session_client)]
+def read_tickets(user: dict = Depends(current_user)):
+    if user["role"] != "client":
+        return reject(400, "solo un cliente puede listar sus tickets")
+    return [ticket_json(row) for row in list_tickets(user["name"])]
+
+
+@app.post("/tickets/{ticket_id}/assign")
+def assign(ticket_id: str, body: dict = Body(...), user: dict = Depends(current_user)):
+    if user["role"] != "agent":
+        return reject(400, "solo un agente puede asignar")
+    parsed = parse_ticket_id(ticket_id)
+    if parsed is None:
+        raise HTTPException(status_code=404, detail="el ticket no existe")
+    current = get_ticket(parsed)
+    if current is None:
+        raise HTTPException(status_code=404, detail="el ticket no existe")
+    if current["assignee"] is not None:
+        return reject(400, "el ticket ya está asignado")
+    missing = missing_fields(body, ("assignee",))
+    if missing:
+        return JSONResponse(status_code=400, content={"missing": missing})
+    row = assign_ticket(parsed, body["assignee"], STATUS_IN_PROGRESS)
+    return ticket_json(row)
+
+
+@app.post("/tickets/{ticket_id}/responses")
+def create_response(ticket_id: str, body: dict = Body(...), user: dict = Depends(current_user)):
+    if user["role"] != "agent":
+        return reject(400, "solo un agente puede responder")
+    parsed = parse_ticket_id(ticket_id)
+    if parsed is None:
+        raise HTTPException(status_code=404, detail="el ticket no existe")
+    row = get_ticket(parsed)
+    if row is None:
+        raise HTTPException(status_code=404, detail="el ticket no existe")
+    if row["assignee"] is None:
+        return reject(400, "el ticket no tiene asignado")
+    if row["assignee"] != user["name"]:
+        return reject(400, "solo el agente asignado puede responder")
+    if not isinstance(body, dict):
+        return JSONResponse(status_code=400, content={"missing": ["text"]})
+    text = body.get("text")
+    if not isinstance(text, str) or text == "":
+        return JSONResponse(status_code=400, content={"missing": ["text"]})
+    if len(text) > MAX_RESPONSE_LENGTH:
+        return reject(400, "la respuesta supera los 100 caracteres")
+    created = insert_response(
+        uuid.uuid4(),
+        parsed,
+        user["name"],
+        text,
+        datetime.now(timezone.utc),
+    )
+    return JSONResponse(status_code=201, content=response_json(created))

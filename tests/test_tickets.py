@@ -12,6 +12,7 @@ TICKET_FIELDS = {
     "status",
     "level",
     "created_at",
+    "assignee",
 }
 
 
@@ -28,6 +29,7 @@ def test_r1_creates_ticket_and_returns_unique_id(client):
     assert created["category"] == "Abierto"
     assert created["priority"] == "Crítica"
     assert created["description"] == "pantalla en negro"
+    assert created["assignee"] is None
     assert uuid.UUID(created["id"]) != uuid.UUID(second.json()["id"])
 
 
@@ -86,7 +88,10 @@ def test_r6_client_reads_own_ticket(client):
     response = client.get(f"/tickets/{created['id']}", headers=headers)
 
     assert response.status_code == 200
-    assert response.json() == created
+    body = response.json()
+    assert body["id"] == created["id"]
+    assert body["responses"] == []
+    assert {key: body[key] for key in TICKET_FIELDS} == created
 
 
 def test_r7_unknown_ticket_is_not_found(client):

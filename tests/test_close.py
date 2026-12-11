@@ -51,7 +51,12 @@ def test_r1_owner_or_assignee_closes_in_progress_ticket(client):
     by_owner = client.post(f"/tickets/{other['id']}/close", headers=other_owner)
 
     assert by_owner.status_code == 200
-    assert by_owner.json()["status"] == "cerrado"
+    owner_body = by_owner.json()
+    assert set(owner_body) >= TICKET_FIELDS
+    assert owner_body["id"] == other["id"]
+    assert owner_body["status"] == "cerrado"
+    assert owner_body["assignee"] == "agente-2"
+    assert owner_body["client"] == "cliente-b"
 
 
 def test_r2_close_does_not_change_category(client):
@@ -137,6 +142,7 @@ def test_r8_closed_ticket_cannot_be_assigned(client):
     )
 
     assert response.status_code == 400
+    assert response.json() == {"detail": "el ticket está cerrado"}
     refreshed = client.get(f"/tickets/{created['id']}", headers=owner).json()
     assert refreshed["status"] == "cerrado"
     assert refreshed["assignee"] == "agente-1"

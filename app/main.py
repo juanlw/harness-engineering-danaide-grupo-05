@@ -224,10 +224,10 @@ def close(ticket_id: str, user: dict = Depends(current_user)):
     current = get_ticket(parsed)
     if current is None:
         raise HTTPException(status_code=404, detail="el ticket no existe")
-    if current["status"] == STATUS_OPEN or current["assignee"] is None:
-        return reject(400, "el ticket no está asignado")
     if current["status"] == STATUS_CLOSED:
         return reject(400, "el ticket ya está cerrado")
+    if current["status"] == STATUS_OPEN or current["assignee"] is None:
+        return reject(400, "el ticket no está asignado")
     is_owner = user["role"] == "client" and current["client"] == user["name"]
     is_assignee = user["role"] == "agent" and current["assignee"] == user["name"]
     if not is_owner and not is_assignee:

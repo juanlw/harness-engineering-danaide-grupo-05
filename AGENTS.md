@@ -16,6 +16,7 @@ API para gestionar tickets de soporte con SLA y escalamiento. Misión, stack, ca
 - `.cursor/hooks/spec_primero.py` (entrada en `.cursor/hooks.json`) — frena escribir código fuera de una rama `MDA-n-…` o si esa fase no tiene `specs/*/spec.md`. Deja pasar `specs/`, `docs/`, `.cursor/`, `.github/` y los `.md`.
 - `.cursor/rules/terminal.mdc` — en Windows, terminal con `pwsh`, un comando por llamada. Leer al ejecutar comandos ahí.
 - `docs/mcp-github.md` — leer issues `MDA-n` por MCP, solo lectura. Leer para conectar GitHub o traer una historia.
+- `docs/gitlab-ci.md` — cómo llevar los mismos gates a un `.gitlab-ci.yml` propio (lectura; no corre en el sandbox).
 
 ## Cómo se corre
 

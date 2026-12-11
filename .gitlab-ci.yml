@@ -1,0 +1,53 @@
+# Equivalente de .github/workflows/gates.yml para un GitLab propio.
+# Guía: docs/gitlab-ci.md. Requiere runner con Docker (docker compose) para los tests de la API.
+stages: [verificar]
+
+variables:
+  COMANDO_TESTS: "docker compose run --rm api pytest -q"
+  REGLAS_LINT: "--select E,F,W --ignore E501"
+  DOCKER_HOST: tcp://docker:2375
+  DOCKER_TLS_CERTDIR: ""
+
+.reglas_gates: &reglas_gates
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_BRANCH =~ /^release\//
+
+trazabilidad:
+  stage: verificar
+  image: python:3.12-slim
+  <<: *reglas_gates
+  script:
+    - python gates/trazabilidad.py
+
+eval-spec:
+  stage: verificar
+  image: python:3.12-slim
+  <<: *reglas_gates
+  script:
+    - python evals/eval_spec.py
+
+secretos:
+  stage: verificar
+  image:
+    name: ghcr.io/gitleaks/gitleaks:v8.30.1
+    entrypoint: [""]
+  <<: *reglas_gates
+  variables:
+    GIT_DEPTH: 0
+  script:
+    - gitleaks git . --redact --no-banner -v
+
+tests-y-lint:
+  stage: verificar
+  image: docker:24
+  services:
+    - name: docker:24-dind
+      alias: docker
+  <<: *reglas_gates
+  before_script:
+    - docker info
+  script:
+    - docker run --rm -v "$CI_PROJECT_DIR:/app" -w /app python:3.12-slim bash -lc "pip install --quiet ruff && ruff check $REGLAS_LINT ."
+    - if [ -n "$COMANDO_TESTS" ]; then eval "$COMANDO_TESTS"; else echo "Sin COMANDO_TESTS"; fi

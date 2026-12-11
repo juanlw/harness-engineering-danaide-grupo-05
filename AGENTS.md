@@ -14,14 +14,23 @@ API para gestionar tickets de soporte con SLA y escalamiento. Misión, stack, ca
 - `.cursor/skills/cerrar-fase/SKILL.md` y `.cursor/skills/cerrar-fase/verificar_cierre.py` — skill `/cerrar-fase`. El script corre los tests y, si hay un test aprobado por criterio, marca el backlog. Leer al cerrar la fase.
 - `.cursor/agents/revisor.md` — segunda escucha: compara la rama con el spec y la constitución, sin editar. Usar antes del PR.
 - `.cursor/hooks/spec_primero.py` (entrada en `.cursor/hooks.json`) — frena escribir código fuera de una rama `MDA-n-…` o si esa fase no tiene `specs/*/spec.md`. Deja pasar `specs/`, `docs/`, `.cursor/`, `.github/` y los `.md`.
+- `.cursor/hooks/comandos.py` / `.cursor/hooks/contexto.py` — terminal y lectura de secretos (`beforeShellExecution` / `beforeReadFile`). Tests en `.cursor/hooks/tests/`.
+- `.cursorignore` — saca `.env`, claves y `secrets/` del índice de Cursor; complementa `contexto.py`.
+- `.env.example` — variables del entorno sin valores secretos. El `.env` real no se commitea.
+- `.github/workflows/gates.yml` — gates en cada PR y push a `main` (trazabilidad, eval, secretos, tests, lint).
+- `.gitlab-ci.yml` y `docs/gitlab-ci.md` — mismos gates para un GitLab propio (el YAML del sandbox no corre en GitHub).
+- `gates/trazabilidad.py` — fase tachada en el backlog ⇒ un `test_r<n>_…` por criterio.
+- `evals/eval_spec.py` — rúbrica de los specs (0–100).
 - `.cursor/rules/terminal.mdc` — en Windows, terminal con `pwsh`, un comando por llamada. Leer al ejecutar comandos ahí.
 - `docs/mcp-github.md` — leer issues `MDA-n` por MCP, solo lectura. Leer para conectar GitHub o traer una historia.
+- `docs/kit-clase-04.md` y `docs/checklist-harness-seguro.md` — kit y checklist de harness seguro.
 
 ## Cómo se corre
 
 - App y tests: `docker compose run --rm api pytest -q` (stack en `docker-compose.yml` y `Dockerfile`).
 - Cierre de fase: `python .cursor/skills/cerrar-fase/verificar_cierre.py`. Ese script corre los tests vía Docker Compose (`COMANDO_TESTS`) sobre `tests/`.
 - Tests del verificador: `python -m pytest .cursor/skills/cerrar-fase/tests -q`.
+- Gates / eval locales: `python gates/trazabilidad.py`, `python evals/eval_spec.py`, y `python -m pytest -q evals/tests gates/tests .cursor/hooks/tests`.
 
 Lint y otros comandos de arranque no están documentados acá: preguntar; no inventarlos.
 

@@ -23,7 +23,7 @@ def create_owned_ticket(client, owner="cliente-a"):
     return response.json(), headers
 
 
-def test_r1_agent_assigns_ticket_to_identified_agent(client):
+def test_r1_agent_assigns_ticket_and_sets_status_en_proceso(client):
     created, _ = create_owned_ticket(client)
     agent = login(client, "agente-1", role="agent")
 
@@ -38,23 +38,10 @@ def test_r1_agent_assigns_ticket_to_identified_agent(client):
     assert set(body) >= TICKET_FIELDS
     assert body["id"] == created["id"]
     assert body["assignee"] == "agente-2"
+    assert body["status"] == "en proceso"
 
 
-def test_r2_assign_sets_status_en_proceso(client):
-    created, _ = create_owned_ticket(client)
-    agent = login(client, "agente-1", role="agent")
-
-    response = client.post(
-        f"/tickets/{created['id']}/assign",
-        json={"assignee": "agente-1"},
-        headers=agent,
-    )
-
-    assert response.status_code == 200
-    assert response.json()["status"] == "en proceso"
-
-
-def test_r3_non_agent_cannot_assign(client):
+def test_r2_non_agent_cannot_assign(client):
     created, owner = create_owned_ticket(client)
 
     response = client.post(
@@ -69,7 +56,7 @@ def test_r3_non_agent_cannot_assign(client):
     assert refreshed["status"] == "abierto"
 
 
-def test_r4_assign_unknown_ticket_returns_404(client):
+def test_r3_assign_unknown_ticket_returns_404(client):
     agent = login(client, "agente-1", role="agent")
 
     response = client.post(
@@ -82,7 +69,7 @@ def test_r4_assign_unknown_ticket_returns_404(client):
     assert response.json() == {"detail": "el ticket no existe"}
 
 
-def test_r5_assigned_agent_creates_response(client):
+def test_r4_assigned_agent_creates_response(client):
     created, _ = create_owned_ticket(client)
     agent = login(client, "agente-1", role="agent")
     client.post(
@@ -107,7 +94,7 @@ def test_r5_assigned_agent_creates_response(client):
     assert abs(datetime.now(timezone.utc) - parsed) < timedelta(minutes=2)
 
 
-def test_r6_responses_are_returned_oldest_first(client):
+def test_r5_responses_are_returned_oldest_first(client):
     created, owner = create_owned_ticket(client)
     agent = login(client, "agente-1", role="agent")
     client.post(
@@ -132,7 +119,7 @@ def test_r6_responses_are_returned_oldest_first(client):
     assert [item["text"] for item in listed] == ["primera", "segunda"]
 
 
-def test_r7_unassigned_ticket_cannot_be_answered(client):
+def test_r6_unassigned_ticket_cannot_be_answered(client):
     created, _ = create_owned_ticket(client)
     agent = login(client, "agente-1", role="agent")
 
@@ -147,7 +134,7 @@ def test_r7_unassigned_ticket_cannot_be_answered(client):
     assert client.get(f"/tickets/{created['id']}", headers=owner).json()["responses"] == []
 
 
-def test_r8_other_agent_cannot_respond(client):
+def test_r7_other_agent_cannot_respond(client):
     created, _ = create_owned_ticket(client)
     assignee = login(client, "agente-1", role="agent")
     other = login(client, "agente-2", role="agent")
@@ -168,7 +155,7 @@ def test_r8_other_agent_cannot_respond(client):
     assert client.get(f"/tickets/{created['id']}", headers=owner).json()["responses"] == []
 
 
-def test_r9_client_cannot_assign_or_respond(client):
+def test_r8_client_cannot_assign_or_respond(client):
     created, owner = create_owned_ticket(client)
 
     assigned = client.post(
@@ -189,7 +176,7 @@ def test_r9_client_cannot_assign_or_respond(client):
     assert refreshed["responses"] == []
 
 
-def test_r10_unauthenticated_assign_respond_and_agent_get_are_rejected(client):
+def test_r9_unauthenticated_assign_respond_and_agent_get_are_rejected(client):
     created, owner = create_owned_ticket(client)
     bad = {"Authorization": "Bearer no-es-un-token"}
 
@@ -245,7 +232,7 @@ def test_assign_rejects_already_assigned_ticket(client):
     assert client.get(f"/tickets/{created['id']}", headers=agent).json()["assignee"] == "agente-1"
 
 
-def test_r11_invalid_response_text_is_rejected(client):
+def test_r10_invalid_response_text_is_rejected(client):
     created, _ = create_owned_ticket(client)
     agent = login(client, "agente-1", role="agent")
     client.post(
@@ -279,7 +266,7 @@ def test_r11_invalid_response_text_is_rejected(client):
     assert len(client.get(f"/tickets/{created['id']}", headers=owner).json()["responses"]) == 1
 
 
-def test_r12_client_sees_responses_on_own_ticket(client):
+def test_r11_client_sees_responses_on_own_ticket(client):
     created, owner = create_owned_ticket(client)
     agent = login(client, "agente-1", role="agent")
     client.post(
@@ -300,7 +287,7 @@ def test_r12_client_sees_responses_on_own_ticket(client):
     assert body["responses"] == [created_response]
 
 
-def test_r13_agent_can_read_any_ticket_by_id(client):
+def test_r12_agent_can_read_any_ticket_by_id(client):
     created, _ = create_owned_ticket(client)
     agent = login(client, "agente-1", role="agent")
 

@@ -20,7 +20,8 @@ Al asignar, el estado del ticket pasa a `en proceso` (mismo estilo que el estado
 Responder no cambia el estado. Cerrar el ticket queda en MDA-3.
 
 Los rechazos por rol o permiso (cliente sin permiso, ticket sin asignar, agente que no es el asignado)
-responden **400**. Sin autenticación válida: **401**. Ticket inexistente: **404**.
+se rechazan sin modificar el ticket. Sin autenticación válida la solicitud se rechaza. Ticket inexistente:
+se indica que no existe.
 
 Todos los datos son sintéticos (ver `constitution.md`).
 
@@ -34,31 +35,31 @@ Todos los datos son sintéticos (ver `constitution.md`).
 ## Criterios
 
 - **R1.** Cuando un agente autenticado asigna un ticket existente a un agente identificado, el sistema
-  deberá registrar ese agente como asignado y devolver los datos del ticket, incluido el asignado.
-- **R2.** Cuando se asigna un ticket, el sistema deberá establecer su estado en `en proceso`.
-- **R3.** Si quien solicita la asignación no es un agente, entonces el sistema deberá responder 400 sin
-  modificar el ticket.
-- **R4.** Si se intenta asignar un ticket que no existe, entonces el sistema deberá responder 404 sin
-  modificar nada.
-- **R5.** Cuando el agente asignado a un ticket envía una respuesta con texto no vacío de hasta 100
+  deberá registrar ese agente como asignado, establecer el estado del ticket en `en proceso` y devolver los
+  datos del ticket, incluido el asignado.
+- **R2.** Si quien solicita la asignación no es un agente, entonces el sistema deberá rechazar la solicitud
+  sin modificar el ticket.
+- **R3.** Si se intenta asignar un ticket que no existe, entonces el sistema deberá indicar que el ticket
+  no existe, sin modificar nada.
+- **R4.** Cuando el agente asignado a un ticket envía una respuesta con texto no vacío de hasta 100
   caracteres, el sistema deberá crear la respuesta asociada al ticket, con autor, texto y fecha de
   creación en UTC ISO 8601, y devolverla.
-- **R6.** Cuando un ticket tiene varias respuestas y se consultan, el sistema deberá devolverlas todas,
+- **R5.** Cuando un ticket tiene varias respuestas y se consultan, el sistema deberá devolverlas todas,
   ordenadas de la más antigua a la más reciente.
-- **R7.** Si el ticket no tiene asignado y se intenta responder, entonces el sistema deberá responder 400
-  sin crear la respuesta.
-- **R8.** Si un agente autenticado que no es el asignado intenta responder, entonces el sistema deberá
-  responder 400 sin crear la respuesta.
-- **R9.** Si un cliente intenta asignar o responder, entonces el sistema deberá responder 400 sin modificar
-  el ticket ni crear respuestas.
-- **R10.** Cuando se recibe una solicitud de asignación, de respuesta o de consulta de ticket por un
-  agente sin autenticación válida, el sistema deberá responder 401 y no deberá modificar el ticket ni
+- **R6.** Si el ticket no tiene asignado y se intenta responder, entonces el sistema deberá rechazar la
+  solicitud sin crear la respuesta.
+- **R7.** Si un agente autenticado que no es el asignado intenta responder, entonces el sistema deberá
+  rechazar la solicitud sin crear la respuesta.
+- **R8.** Si un cliente intenta asignar o responder, entonces el sistema deberá rechazar la solicitud sin
+  modificar el ticket ni crear respuestas.
+- **R9.** Cuando se recibe una solicitud de asignación, de respuesta o de consulta de ticket por un
+  agente sin autenticación válida, el sistema deberá rechazarla y no deberá modificar el ticket ni
   crear respuestas.
-- **R11.** Si a la respuesta le falta el texto, el texto está vacío o supera los 100 caracteres, entonces
+- **R10.** Si a la respuesta le falta el texto, el texto está vacío o supera los 100 caracteres, entonces
   el sistema deberá rechazarla sin crear la respuesta.
-- **R12.** Cuando un cliente consulta uno de sus tickets, el sistema deberá incluir las respuestas de ese
+- **R11.** Cuando un cliente consulta uno de sus tickets, el sistema deberá incluir las respuestas de ese
   ticket en la respuesta de la consulta.
-- **R13.** Cuando un agente autenticado consulta un ticket existente por su identificador, el sistema
+- **R12.** Cuando un agente autenticado consulta un ticket existente por su identificador, el sistema
   deberá devolver los datos del ticket aunque el agente no sea el asignado.
 
 ## Fuera de alcance
@@ -68,8 +69,8 @@ Todos los datos son sintéticos (ver `constitution.md`).
 - Respuestas del cliente; edición o borrado de respuestas.
 - Listado de tickets para agentes (filtros, colas, “mis asignados”).
 - Roles de operaciones y permisos más allá de cliente y agente.
-- Decisiones de stack, esquema de datos y forma de los endpoints: se resuelven en el plan, no en este spec.
-  Los códigos 401, 400 y 404 de los criterios de esta fase ya están decididos.
+- Decisiones de stack, esquema de datos, forma de los endpoints y códigos de respuesta: se resuelven en el
+  plan, no en este spec.
 
 ## Preguntas abiertas
 

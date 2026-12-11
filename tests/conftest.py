@@ -23,9 +23,8 @@ def login(client: TestClient, name: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {response.json()['token']}"}
 
 
-def ticket_body(client_name="cliente-a", **overrides):
+def ticket_body(**overrides):
     body = {
-        "client": client_name,
         "category": "Abierto",
         "priority": "Alta",
         "description": "pantalla en negro",

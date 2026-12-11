@@ -62,7 +62,7 @@ def test_r5_missing_fields_are_rejected(client):
     response = client.post("/tickets", json={}, headers=headers)
 
     assert response.status_code == 400
-    assert response.json()["missing"] == ["client", "category", "priority", "description"]
+    assert response.json()["missing"] == ["category", "priority", "description"]
     assert client.get("/tickets", headers=headers).json() == []
 
     blank = client.post(
@@ -105,7 +105,7 @@ def test_r8_list_returns_only_own_tickets(client):
     owner = login(client, "cliente-a")
     other = login(client, "cliente-b")
     own = client.post("/tickets", json=ticket_body(category="Cerrado"), headers=owner)
-    client.post("/tickets", json=ticket_body("cliente-b", description="otro cliente"), headers=other)
+    client.post("/tickets", json=ticket_body(description="otro cliente"), headers=other)
 
     response = client.get("/tickets", headers=owner)
 
@@ -144,7 +144,7 @@ def test_r11_description_over_100_chars_is_rejected(client):
     assert [item["id"] for item in listed] == [accepted.json()["id"]]
 
 
-def test_r12_other_clients_ticket_returns_403(client):
+def test_r12_other_clients_ticket_returns_404(client):
     owner = login(client, "cliente-a")
     other = login(client, "cliente-b")
     created = client.post(
@@ -155,25 +155,25 @@ def test_r12_other_clients_ticket_returns_403(client):
 
     response = client.get(f"/tickets/{created['id']}", headers=other)
 
-    assert response.status_code == 403
-    assert response.json() == {"detail": "no autorizado"}
+    assert response.status_code == 404
+    assert response.json() == {"detail": "el ticket no existe"}
     assert "dato del otro cliente" not in response.text
     assert set(response.json()).isdisjoint(TICKET_FIELDS)
 
 
-def test_r13_client_must_match_login(client):
-    headers = login(client, "cliente-a")
-    other = login(client, "cliente-b")
-    response = client.post("/tickets", json=ticket_body("cliente-b"), headers=headers)
-
-    assert response.status_code == 400
-    assert client.get("/tickets", headers=headers).json() == []
-    assert client.get("/tickets", headers=other).json() == []
-
-
-def test_r14_invalid_category_is_rejected(client):
+def test_r13_invalid_category_is_rejected(client):
     headers = login(client, "cliente-a")
     response = client.post("/tickets", json=ticket_body(category="Hardware"), headers=headers)
 
     assert response.status_code == 400
     assert client.get("/tickets", headers=headers).json() == []
+
+
+def test_r14_requests_without_login_are_rejected(client):
+    created = client.post("/tickets", json=ticket_body())
+    listed = client.get("/tickets")
+    missing = client.get(f"/tickets/{uuid.uuid4()}")
+
+    assert created.status_code == 401
+    assert listed.status_code == 401
+    assert missing.status_code == 401

@@ -10,7 +10,7 @@ from app.db import get_ticket, init_db, insert_ticket, list_tickets
 
 PRIORITIES = frozenset({"Alta", "Baja", "Media", "Crítica"})
 CATEGORIES = frozenset({"Abierto", "Cerrado", "En proceso"})
-REQUIRED_FIELDS = ("client", "category", "priority", "description")
+REQUIRED_FIELDS = ("category", "priority", "description")
 STATUS_OPEN = "abierto"
 INITIAL_LEVEL = 1
 MAX_DESCRIPTION_LENGTH = 100
@@ -82,8 +82,6 @@ def create_ticket(body: dict = Body(...), session_client: str = Depends(current_
     missing = missing_fields(body)
     if missing:
         return JSONResponse(status_code=400, content={"missing": missing})
-    if body["client"] != session_client:
-        return reject(400, "el cliente no coincide con la sesión")
     if body["category"] not in CATEGORIES:
         return reject(400, "categoría inválida")
     if body["priority"] not in PRIORITIES:
@@ -92,7 +90,7 @@ def create_ticket(body: dict = Body(...), session_client: str = Depends(current_
         return reject(400, "la descripción supera los 100 caracteres")
     row = insert_ticket(
         uuid.uuid4(),
-        body["client"],
+        session_client,
         body["category"],
         body["priority"],
         body["description"],
@@ -110,10 +108,8 @@ def read_ticket(ticket_id: str, session_client: str = Depends(current_client)):
     except ValueError:
         raise HTTPException(status_code=404, detail="el ticket no existe") from None
     row = get_ticket(parsed)
-    if row is None:
+    if row is None or row["client"] != session_client:
         raise HTTPException(status_code=404, detail="el ticket no existe")
-    if row["client"] != session_client:
-        raise HTTPException(status_code=403, detail="no autorizado")
     return ticket_json(row)
 
 

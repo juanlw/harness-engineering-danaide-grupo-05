@@ -33,33 +33,21 @@ def test_r1_creates_ticket_and_returns_unique_id(client):
     assert uuid.UUID(created["id"]) != uuid.UUID(second.json()["id"])
 
 
-def test_r2_new_ticket_status_is_abierto(client):
+def test_r2_new_ticket_has_initial_status_level_and_created_at(client):
     headers = login(client, "cliente-a")
     response = client.post("/tickets", json=ticket_body(), headers=headers)
+    body = response.json()
+    created_at = body["created_at"]
 
     assert response.status_code == 201
-    assert response.json()["status"] == "abierto"
-
-
-def test_r3_new_ticket_level_is_1(client):
-    headers = login(client, "cliente-a")
-    response = client.post("/tickets", json=ticket_body(), headers=headers)
-
-    assert response.status_code == 201
-    assert response.json()["level"] == 1
-
-
-def test_r4_created_at_is_utc_iso8601(client):
-    headers = login(client, "cliente-a")
-    response = client.post("/tickets", json=ticket_body(), headers=headers)
-    created_at = response.json()["created_at"]
-
+    assert body["status"] == "abierto"
+    assert body["level"] == 1
     parsed = datetime.strptime(created_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
     assert created_at.endswith("Z")
     assert abs(datetime.now(timezone.utc) - parsed) < timedelta(minutes=2)
 
 
-def test_r5_missing_fields_are_rejected(client):
+def test_r3_missing_fields_are_rejected(client):
     headers = login(client, "cliente-a")
     response = client.post("/tickets", json={}, headers=headers)
 
@@ -77,7 +65,7 @@ def test_r5_missing_fields_are_rejected(client):
     assert client.get("/tickets", headers=headers).json() == []
 
 
-def test_r6_client_reads_own_ticket(client):
+def test_r4_client_reads_own_ticket(client):
     headers = login(client, "cliente-a")
     created = client.post(
         "/tickets",
@@ -94,7 +82,7 @@ def test_r6_client_reads_own_ticket(client):
     assert {key: body[key] for key in TICKET_FIELDS} == created
 
 
-def test_r7_unknown_ticket_is_not_found(client):
+def test_r5_unknown_ticket_is_not_found(client):
     headers = login(client, "cliente-a")
     missing = client.get(f"/tickets/{uuid.uuid4()}", headers=headers)
     malformed = client.get("/tickets/no-es-un-id", headers=headers)
@@ -106,7 +94,7 @@ def test_r7_unknown_ticket_is_not_found(client):
     assert malformed.json() == {"detail": "el ticket no existe"}
 
 
-def test_r8_list_returns_only_own_tickets(client):
+def test_r6_list_returns_only_own_tickets(client):
     owner = login(client, "cliente-a")
     other = login(client, "cliente-b")
     own = client.post("/tickets", json=ticket_body(category="Cerrado"), headers=owner)
@@ -121,7 +109,7 @@ def test_r8_list_returns_only_own_tickets(client):
     assert all(item["description"] != "otro cliente" for item in body)
 
 
-def test_r9_list_is_empty_when_client_has_no_tickets(client):
+def test_r7_list_is_empty_when_client_has_no_tickets(client):
     headers = login(client, "cliente-sin-tickets")
     response = client.get("/tickets", headers=headers)
 
@@ -129,7 +117,7 @@ def test_r9_list_is_empty_when_client_has_no_tickets(client):
     assert response.json() == []
 
 
-def test_r10_invalid_priority_is_rejected(client):
+def test_r8_invalid_priority_is_rejected(client):
     headers = login(client, "cliente-a")
     response = client.post("/tickets", json=ticket_body(priority="Urgente"), headers=headers)
 
@@ -138,7 +126,7 @@ def test_r10_invalid_priority_is_rejected(client):
     assert client.get("/tickets", headers=headers).json() == []
 
 
-def test_r11_description_over_100_chars_is_rejected(client):
+def test_r9_description_over_100_chars_is_rejected(client):
     headers = login(client, "cliente-a")
     accepted = client.post("/tickets", json=ticket_body(description="a" * 100), headers=headers)
     rejected = client.post("/tickets", json=ticket_body(description="a" * 101), headers=headers)
@@ -149,7 +137,7 @@ def test_r11_description_over_100_chars_is_rejected(client):
     assert [item["id"] for item in listed] == [accepted.json()["id"]]
 
 
-def test_r12_other_clients_ticket_returns_404(client):
+def test_r10_other_clients_ticket_returns_404(client):
     owner = login(client, "cliente-a")
     other = login(client, "cliente-b")
     created = client.post(
@@ -166,7 +154,7 @@ def test_r12_other_clients_ticket_returns_404(client):
     assert set(response.json()).isdisjoint(TICKET_FIELDS)
 
 
-def test_r13_invalid_category_is_rejected(client):
+def test_r11_invalid_category_is_rejected(client):
     headers = login(client, "cliente-a")
     response = client.post("/tickets", json=ticket_body(category="Hardware"), headers=headers)
 
@@ -174,7 +162,7 @@ def test_r13_invalid_category_is_rejected(client):
     assert client.get("/tickets", headers=headers).json() == []
 
 
-def test_r14_requests_without_login_are_rejected(client):
+def test_r12_requests_without_login_are_rejected(client):
     created = client.post("/tickets", json=ticket_body())
     listed = client.get("/tickets")
     missing = client.get(f"/tickets/{uuid.uuid4()}")

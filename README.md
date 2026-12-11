@@ -69,8 +69,12 @@ No trae `AGENTS.md`: ese lo escribe cada grupo.
 | Skill `cerrar-fase` | `.cursor/skills/cerrar-fase/SKILL.md` | Chequea un test por criterio, marca el backlog, arma el PR y propone el replanning |
 | Subagente `revisor` | `.cursor/agents/revisor.md` | Segunda escucha: compara la rama con el spec y la constitución, sin editar |
 | Hook `spec_primero` | `.cursor/hooks.json` y `.cursor/hooks/spec_primero.py` | Frena la edición de código fuera de la rama de una fase o sin su spec |
+| Hook `comandos` / `contexto` | `.cursor/hooks/comandos.py`, `contexto.py` | Frena comandos peligrosos y lectura de secretos |
+| `.cursorignore` / `.env.example` | raíz del repo | Índice sin secretos; plantilla de variables |
+| Gates (GitHub Actions) | `.github/workflows/gates.yml`, `gates/`, `evals/` | Trazabilidad, eval de specs, secretos, tests y lint en cada PR |
+| Gates (GitLab) | `.gitlab-ci.yml`, `docs/gitlab-ci.md` | Mismos gates para un GitLab propio |
 | MCP de GitHub | `docs/mcp-github.md` | El agente lee las historias `MDA-n` desde los issues, en solo lectura |
-| Gates en GitLab | `docs/gitlab-ci.md` | Equivalente de los gates en `.gitlab-ci.yml` (para llevar a un GitLab propio) |
+| Kit / checklist clase 4 | `docs/kit-clase-04.md`, `docs/checklist-harness-seguro.md` | Cómo traer y usar el kit; plantilla TFI |
 
 Para traerlo al fork, en una rama nueva `harness`:
 

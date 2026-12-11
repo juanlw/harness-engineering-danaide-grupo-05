@@ -70,6 +70,7 @@ No trae `AGENTS.md`: ese lo escribe cada grupo.
 | Subagente `revisor` | `.cursor/agents/revisor.md` | Segunda escucha: compara la rama con el spec y la constitución, sin editar |
 | Hook `spec_primero` | `.cursor/hooks.json` y `.cursor/hooks/spec_primero.py` | Frena la edición de código fuera de la rama de una fase o sin su spec |
 | MCP de GitHub | `docs/mcp-github.md` | El agente lee las historias `MDA-n` desde los issues, en solo lectura |
+| Gates en GitLab | `docs/gitlab-ci.md` | Equivalente de los gates en `.gitlab-ci.yml` (para llevar a un GitLab propio) |
 
 Para traerlo al fork, en una rama nueva `harness`:
 

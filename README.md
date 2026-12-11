@@ -69,6 +69,9 @@ No trae `AGENTS.md`: ese lo escribe cada grupo.
 | Skill `cerrar-fase` | `.cursor/skills/cerrar-fase/SKILL.md` | Chequea un test por criterio, marca el backlog, arma el PR y propone el replanning |
 | Subagente `revisor` | `.cursor/agents/revisor.md` | Segunda escucha: compara la rama con el spec y la constitución, sin editar |
 | Hook `spec_primero` | `.cursor/hooks.json` y `.cursor/hooks/spec_primero.py` | Frena la edición de código fuera de la rama de una fase o sin su spec |
+| Hook `comandos` | `.cursor/hooks.json` y `.cursor/hooks/comandos.py` | Frena o pide OK en comandos peligrosos de la terminal (`git push` a main, `--no-verify`, etc.) |
+| Hook `contexto` | `.cursor/hooks.json` y `.cursor/hooks/contexto.py` | Bloquea que el agente lea secretos (`.env`, claves, `mcp.json`, …) |
+| `.cursorignore` | `.cursorignore` | Saca secretos del índice de Cursor; complementa el hook `contexto` |
 | MCP de GitHub | `docs/mcp-github.md` | El agente lee las historias `MDA-n` desde los issues, en solo lectura |
 
 Para traerlo al fork, en una rama nueva `harness`:

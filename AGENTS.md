@@ -14,6 +14,9 @@ API para gestionar tickets de soporte con SLA y escalamiento. Misión, stack, ca
 - `.cursor/skills/cerrar-fase/SKILL.md` y `.cursor/skills/cerrar-fase/verificar_cierre.py` — skill `/cerrar-fase`. El script corre los tests y, si hay un test aprobado por criterio, marca el backlog. Leer al cerrar la fase.
 - `.cursor/agents/revisor.md` — segunda escucha: compara la rama con el spec y la constitución, sin editar. Usar antes del PR.
 - `.cursor/hooks/spec_primero.py` (entrada en `.cursor/hooks.json`) — frena escribir código fuera de una rama `MDA-n-…` o si esa fase no tiene `specs/*/spec.md`. Deja pasar `specs/`, `docs/`, `.cursor/`, `.github/` y los `.md`.
+- `.cursor/hooks/comandos.py` (`beforeShellExecution` en `.cursor/hooks.json`) — niega push a `main`, force push, `--no-verify`, borrados forzados, pipe-to-shell y lectura de `.env`; pide confirmación en otros `git push`.
+- `.cursor/hooks/contexto.py` (`beforeReadFile` en `.cursor/hooks.json`) — bloquea leer secretos (`.env`, claves, `secrets/`, `mcp.json`, …). Tests en `.cursor/hooks/tests/`.
+- `.cursorignore` — saca `.env`, claves y `secrets/` del índice de Cursor; complementa `contexto.py`.
 - `.cursor/rules/terminal.mdc` — en Windows, terminal con `pwsh`, un comando por llamada. Leer al ejecutar comandos ahí.
 - `docs/mcp-github.md` — leer issues `MDA-n` por MCP, solo lectura. Leer para conectar GitHub o traer una historia.
 

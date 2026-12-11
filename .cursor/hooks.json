@@ -7,6 +7,20 @@
         "matcher": "Write",
         "timeout": 10
       }
+    ],
+    "beforeShellExecution": [
+      {
+        "command": "python .cursor/hooks/comandos.py",
+        "timeout": 10,
+        "failClosed": true
+      }
+    ],
+    "beforeReadFile": [
+      {
+        "command": "python .cursor/hooks/contexto.py",
+        "timeout": 10,
+        "failClosed": true
+      }
     ]
   }
 }

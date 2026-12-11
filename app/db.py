@@ -93,6 +93,19 @@ def assign_ticket(ticket_id, assignee, status):
         ).fetchone()
 
 
+def close_ticket(ticket_id, status):
+    with connect() as conn:
+        return conn.execute(
+            f"""
+            UPDATE tickets
+            SET status = %s
+            WHERE id = %s
+            RETURNING {COLUMNS}
+            """,
+            (status, ticket_id),
+        ).fetchone()
+
+
 def insert_response(response_id, ticket_id, author, text, created_at):
     with connect() as conn:
         return conn.execute(

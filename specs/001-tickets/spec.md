@@ -51,11 +51,11 @@ Todos los datos son sintéticos y las fechas van en UTC, en formato ISO 8601 (ve
 - **R11.** Si la descripción supera los 100 caracteres, entonces el sistema deberá rechazar la solicitud de
   creación sin crear el ticket.
 - **R12.** Si el cliente que inició sesión consulta un ticket que existe y pertenece a otro cliente, entonces
-  el sistema deberá responder 404 indicando que el ticket no existe, sin devolver datos del ticket.
+  el sistema deberá indicar que el ticket no existe, sin devolver datos del ticket.
 - **R13.** Si la categoría no es Abierto, Cerrado ni En proceso, entonces el sistema deberá rechazar la
   solicitud de creación sin crear el ticket.
 - **R14.** Cuando se recibe una solicitud de creación, consulta o listado sin autenticación válida, el
-  sistema deberá responder 401 y no deberá crear ni devolver ningún ticket.
+  sistema deberá rechazarla y no deberá crear ni devolver ningún ticket.
 
 ## Fuera de alcance
 
@@ -65,8 +65,8 @@ Todos los datos son sintéticos y las fechas van en UTC, en formato ISO 8601 (ve
   queda en R12.
 - Filtros, orden y paginación del listado.
 - Modificar o eliminar tickets.
-- Decisiones de stack, esquema de datos y forma de los endpoints: se resuelven en el plan, no en este spec.
-  El código 404 de R12 ya está decidido.
+- Decisiones de stack, esquema de datos, forma de los endpoints y códigos de respuesta: se resuelven en el
+  plan, no en este spec.
 
 ## Preguntas abiertas
 

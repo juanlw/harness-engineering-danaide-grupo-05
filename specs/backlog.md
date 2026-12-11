@@ -4,7 +4,7 @@ Fases en orden de implementación, una por historia de Jira. Se marca la casilla
 El número de la fase no es el número de la historia: el orden lo decide el equipo.
 
 - [x] 001 – MDA-1 – Crear y consultar tickets → [spec](001-tickets/spec.md)
-- [ ] 002 – MDA-2 – Asignar y responder tickets → [spec](002-asignar-responder/spec.md)
+- [x] 002 – MDA-2 – Asignar y responder tickets → [spec](002-asignar-responder/spec.md)
 - [ ] 003 – MDA-3 – Cerrar tickets (`specs/003-cerrar`)
 - [ ] 004 – MDA-5 – Escalar de nivel (1, 2 y 3) (`specs/004-escalar`)
 - [ ] 005 – MDA-4 – SLA por prioridad: vencimientos de primera respuesta y de resolución (`specs/005-sla`)

@@ -5,7 +5,7 @@ El número de la fase no es el número de la historia: el orden lo decide el equ
 
 - [x] 001 – MDA-1 – Crear y consultar tickets → [spec](001-tickets/spec.md)
 - [x] 002 – MDA-2 – Asignar y responder tickets → [spec](002-asignar-responder/spec.md)
-- [ ] 003 – MDA-3 – Cerrar tickets → [spec](003-cerrar/spec.md)
+- [x] 003 – MDA-3 – Cerrar tickets → [spec](003-cerrar/spec.md)
 - [ ] 004 – MDA-5 – Escalar de nivel (1, 2 y 3) (`specs/004-escalar`)
 - [ ] 005 – MDA-4 – SLA por prioridad: vencimientos de primera respuesta y de resolución (`specs/005-sla`)
 - [ ] 006 – MDA-6 – SLA vencido: marcar el ticket y escalarlo (`specs/006-sla-vencido`)

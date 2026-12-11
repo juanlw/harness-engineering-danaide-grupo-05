@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from app.auth import ROLES, issue_token, user_from_token
 from app.db import (
     assign_ticket,
+    close_ticket,
     get_ticket,
     init_db,
     insert_response,
@@ -21,6 +22,7 @@ CATEGORIES = frozenset({"Abierto", "Cerrado", "En proceso"})
 REQUIRED_FIELDS = ("category", "priority", "description")
 STATUS_OPEN = "abierto"
 STATUS_IN_PROGRESS = "en proceso"
+STATUS_CLOSED = "cerrado"
 INITIAL_LEVEL = 1
 MAX_DESCRIPTION_LENGTH = 100
 MAX_RESPONSE_LENGTH = 100
@@ -170,6 +172,8 @@ def assign(ticket_id: str, body: dict = Body(...), user: dict = Depends(current_
     current = get_ticket(parsed)
     if current is None:
         raise HTTPException(status_code=404, detail="el ticket no existe")
+    if current["status"] == STATUS_CLOSED:
+        return reject(400, "el ticket está cerrado")
     if current["assignee"] is not None:
         return reject(400, "el ticket ya está asignado")
     missing = missing_fields(body, ("assignee",))
@@ -189,6 +193,8 @@ def create_response(ticket_id: str, body: dict = Body(...), user: dict = Depends
     row = get_ticket(parsed)
     if row is None:
         raise HTTPException(status_code=404, detail="el ticket no existe")
+    if row["status"] == STATUS_CLOSED:
+        return reject(400, "el ticket está cerrado")
     if row["assignee"] is None:
         return reject(400, "el ticket no tiene asignado")
     if row["assignee"] != user["name"]:
@@ -208,3 +214,23 @@ def create_response(ticket_id: str, body: dict = Body(...), user: dict = Depends
         datetime.now(timezone.utc),
     )
     return JSONResponse(status_code=201, content=response_json(created))
+
+
+@app.post("/tickets/{ticket_id}/close")
+def close(ticket_id: str, user: dict = Depends(current_user)):
+    parsed = parse_ticket_id(ticket_id)
+    if parsed is None:
+        raise HTTPException(status_code=404, detail="el ticket no existe")
+    current = get_ticket(parsed)
+    if current is None:
+        raise HTTPException(status_code=404, detail="el ticket no existe")
+    if current["status"] == STATUS_CLOSED:
+        return reject(400, "el ticket ya está cerrado")
+    if current["status"] == STATUS_OPEN or current["assignee"] is None:
+        return reject(400, "el ticket no está asignado")
+    is_owner = user["role"] == "client" and current["client"] == user["name"]
+    is_assignee = user["role"] == "agent" and current["assignee"] == user["name"]
+    if not is_owner and not is_assignee:
+        return reject(400, "solo el cliente dueño o el agente asignado puede cerrar")
+    row = close_ticket(parsed, STATUS_CLOSED)
+    return ticket_json(row)

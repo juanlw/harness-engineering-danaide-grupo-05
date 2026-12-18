@@ -78,6 +78,8 @@ def ticket_json(row, responses=None) -> dict:
         "assignee": row["assignee"],
         "first_response_due_at": to_iso8601(row["first_response_due_at"]),
         "resolution_due_at": to_iso8601(row["resolution_due_at"]),
+        "first_response_breached": row["first_response_breached"],
+        "resolution_breached": row["resolution_breached"],
     }
     if responses is not None:
         payload["responses"] = [response_json(item) for item in responses]

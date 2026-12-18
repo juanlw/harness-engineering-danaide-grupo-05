@@ -5,6 +5,10 @@ from psycopg.rows import dict_row
 
 COLUMNS = (
     "id, client, category, priority, description, status, level, created_at, assignee, "
+    "first_response_due_at, resolution_due_at, first_response_breached, resolution_breached"
+)
+INSERT_COLUMNS = (
+    "id, client, category, priority, description, status, level, created_at, assignee, "
     "first_response_due_at, resolution_due_at"
 )
 RESPONSE_COLUMNS = "id, ticket_id, author, text, created_at"
@@ -47,6 +51,18 @@ def init_db() -> None:
             """
             ALTER TABLE tickets
             ADD COLUMN IF NOT EXISTS resolution_due_at timestamptz
+            """
+        )
+        conn.execute(
+            """
+            ALTER TABLE tickets
+            ADD COLUMN IF NOT EXISTS first_response_breached boolean NOT NULL DEFAULT false
+            """
+        )
+        conn.execute(
+            """
+            ALTER TABLE tickets
+            ADD COLUMN IF NOT EXISTS resolution_breached boolean NOT NULL DEFAULT false
             """
         )
         conn.execute(
@@ -105,7 +121,7 @@ def insert_ticket(
     with connect() as conn:
         return conn.execute(
             f"""
-            INSERT INTO tickets ({COLUMNS})
+            INSERT INTO tickets ({INSERT_COLUMNS})
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING {COLUMNS}
             """,
@@ -203,3 +219,47 @@ def list_responses(ticket_id):
             """,
             (ticket_id,),
         ).fetchall()
+
+
+def review_sla(now, closed_status, max_level):
+    """Marca plazos de SLA vencidos y escala. Devuelve los ids de los tickets marcados."""
+    marked = []
+    with connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT t.id, t.level, t.assignee,
+                   NOT t.first_response_breached
+                   AND t.first_response_due_at < %(now)s
+                   AND NOT EXISTS (
+                       SELECT 1 FROM responses r
+                       WHERE r.ticket_id = t.id
+                         AND r.created_at <= t.first_response_due_at
+                   ) AS first_response_new,
+                   NOT t.resolution_breached
+                   AND t.resolution_due_at < %(now)s AS resolution_new
+            FROM tickets t
+            WHERE t.status <> %(closed)s
+            ORDER BY t.created_at, t.id
+            FOR UPDATE OF t
+            """,
+            {"now": now, "closed": closed_status},
+        ).fetchall()
+        for row in rows:
+            new_marks = int(row["first_response_new"]) + int(row["resolution_new"])
+            if new_marks == 0:
+                continue
+            level = row["level"]
+            if row["assignee"] is not None:
+                level = min(level + new_marks, max_level)
+            conn.execute(
+                """
+                UPDATE tickets
+                SET first_response_breached = first_response_breached OR %s,
+                    resolution_breached = resolution_breached OR %s,
+                    level = %s
+                WHERE id = %s
+                """,
+                (row["first_response_new"], row["resolution_new"], level, row["id"]),
+            )
+            marked.append(row["id"])
+    return marked

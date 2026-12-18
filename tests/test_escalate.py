@@ -112,12 +112,19 @@ def test_r5_non_assignee_cannot_escalate(client):
 
 
 def test_r6_escalate_unknown_ticket_returns_404(client):
+    created, owner = create_owned_ticket(client)
+    _, assignee = assign_ticket(client, created["id"])
+    before = client.get(f"/tickets/{created['id']}", headers=owner).json()
     agent = login(client, "agente-1", role="agent")
 
     response = client.post(f"/tickets/{uuid.uuid4()}/escalate", headers=agent)
 
     assert response.status_code == 404
     assert response.json() == {"detail": "el ticket no existe"}
+    after = client.get(f"/tickets/{created['id']}", headers=assignee).json()
+    assert after["level"] == before["level"] == 1
+    assert after["status"] == before["status"]
+    assert after["assignee"] == before["assignee"]
 
 
 def test_r7_unauthenticated_escalate_is_rejected(client):

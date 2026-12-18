@@ -10,6 +10,7 @@ from app.db import (
     assign_ticket,
     close_ticket,
     get_ticket,
+    set_ticket_level,
     init_db,
     insert_response,
     insert_ticket,
@@ -24,6 +25,7 @@ STATUS_OPEN = "abierto"
 STATUS_IN_PROGRESS = "en proceso"
 STATUS_CLOSED = "cerrado"
 INITIAL_LEVEL = 1
+MAX_LEVEL = 3
 MAX_DESCRIPTION_LENGTH = 100
 MAX_RESPONSE_LENGTH = 100
 
@@ -233,4 +235,22 @@ def close(ticket_id: str, user: dict = Depends(current_user)):
     if not is_owner and not is_assignee:
         return reject(400, "solo el cliente dueño o el agente asignado puede cerrar")
     row = close_ticket(parsed, STATUS_CLOSED)
+    return ticket_json(row)
+
+
+@app.post("/tickets/{ticket_id}/escalate")
+def escalate(ticket_id: str, user: dict = Depends(current_user)):
+    parsed = parse_ticket_id(ticket_id)
+    if parsed is None:
+        raise HTTPException(status_code=404, detail="el ticket no existe")
+    current = get_ticket(parsed)
+    if current is None:
+        raise HTTPException(status_code=404, detail="el ticket no existe")
+    if user["role"] != "agent" or current["assignee"] != user["name"]:
+        return reject(400, "solo el agente asignado puede escalar")
+    if current["status"] == STATUS_CLOSED:
+        return reject(400, "el ticket está cerrado")
+    if current["level"] >= MAX_LEVEL:
+        return reject(400, "el ticket ya está en el nivel máximo")
+    row = set_ticket_level(parsed, current["level"] + 1)
     return ticket_json(row)

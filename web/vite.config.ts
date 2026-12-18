@@ -11,8 +11,8 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     port: 5173,
-    // Playwright llega desde otro contenedor con Host "web".
-    allowedHosts: true,
+    // Solo estos Host: el navegador local y Playwright desde el contenedor "web" (evita DNS rebinding).
+    allowedHosts: ["localhost", "web"],
     proxy: {
       "/api": {
         target: apiUrl,

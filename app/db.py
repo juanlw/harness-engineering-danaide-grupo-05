@@ -62,6 +62,28 @@ def init_db() -> None:
         )
 
 
+def backfill_missing_due_dates(sla_hours: dict) -> None:
+    """Completa vencimientos nulos desde created_at. No pisa fechas ya guardadas."""
+    with connect() as conn:
+        for priority, (first_hours, resolution_hours) in sla_hours.items():
+            conn.execute(
+                """
+                UPDATE tickets
+                SET first_response_due_at = COALESCE(
+                        first_response_due_at,
+                        created_at + make_interval(hours => %s)
+                    ),
+                    resolution_due_at = COALESCE(
+                        resolution_due_at,
+                        created_at + make_interval(hours => %s)
+                    )
+                WHERE priority = %s
+                  AND (first_response_due_at IS NULL OR resolution_due_at IS NULL)
+                """,
+                (first_hours, resolution_hours, priority),
+            )
+
+
 def truncate_tickets() -> None:
     with connect() as conn:
         conn.execute("TRUNCATE responses, tickets")

@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from app.auth import ROLES, issue_token, user_from_token
 from app.db import (
     assign_ticket,
+    backfill_missing_due_dates,
     close_ticket,
     get_ticket,
     set_ticket_level,
@@ -40,6 +41,7 @@ MAX_RESPONSE_LENGTH = 100
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db()
+    backfill_missing_due_dates(SLA_HOURS)
     yield
 
 

@@ -269,3 +269,29 @@ def review_sla(now, closed_status, max_level):
             )
             marked.append(row["id"])
     return marked
+
+
+def count_open_by_level(closed_status):
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT level, count(*) AS total FROM tickets WHERE status <> %s GROUP BY level",
+            (closed_status,),
+        ).fetchall()
+    return {row["level"]: row["total"] for row in rows}
+
+
+def count_closed_breaches(closed_status):
+    """Por prioridad: cerrados y vencidos de cada plazo, solo sobre tickets cerrados."""
+    with connect() as conn:
+        return conn.execute(
+            """
+            SELECT priority,
+                   count(*) AS closed,
+                   count(*) FILTER (WHERE first_response_breached) AS first_response_breached,
+                   count(*) FILTER (WHERE resolution_breached) AS resolution_breached
+            FROM tickets
+            WHERE status = %s
+            GROUP BY priority
+            """,
+            (closed_status,),
+        ).fetchall()

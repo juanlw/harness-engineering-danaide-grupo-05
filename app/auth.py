@@ -4,7 +4,7 @@ import hmac
 import json
 import os
 
-ROLES = frozenset({"client", "agent"})
+ROLES = frozenset({"client", "agent", "operations"})
 
 
 def _secret() -> bytes:

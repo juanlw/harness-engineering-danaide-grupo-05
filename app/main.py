@@ -10,6 +10,8 @@ from app.db import (
     assign_ticket,
     backfill_missing_due_dates,
     close_ticket,
+    count_closed_breaches,
+    count_open_by_level,
     get_ticket,
     set_ticket_level,
     init_db,
@@ -280,3 +282,53 @@ def sla_review(user: dict = Depends(current_user)):
         return reject(400, "solo un agente puede revisar vencimientos")
     marked = review_sla(datetime.now(timezone.utc), STATUS_CLOSED, MAX_LEVEL)
     return {"marked": [str(ticket_id) for ticket_id in marked]}
+
+
+LEVELS = (1, 2, 3)
+PRIORITY_ORDER = ("Crítica", "Alta", "Media", "Baja")
+DEADLINES = ("first_response", "resolution")
+
+
+def require_operations(user: dict) -> JSONResponse | None:
+    if user["role"] != "operations":
+        return reject(400, "solo operaciones puede ver los reportes")
+    return None
+
+
+def compliance(closed: int, breached: int) -> dict:
+    met = closed - breached
+    pct = round(met * 100 / closed, 1) if closed else None
+    return {"closed": closed, "breached": breached, "met": met, "compliance_pct": pct}
+
+
+def compliance_group(closed: int, breaches: dict) -> dict:
+    return {deadline: compliance(closed, breaches[deadline]) for deadline in DEADLINES}
+
+
+@app.get("/reports/open-by-level")
+def report_open_by_level(user: dict = Depends(current_user)):
+    rejected = require_operations(user)
+    if rejected is not None:
+        return rejected
+    counts = count_open_by_level(STATUS_CLOSED)
+    return {"levels": [{"level": level, "open": counts.get(level, 0)} for level in LEVELS]}
+
+
+@app.get("/reports/sla-compliance")
+def report_sla_compliance(user: dict = Depends(current_user)):
+    rejected = require_operations(user)
+    if rejected is not None:
+        return rejected
+    rows = {row["priority"]: row for row in count_closed_breaches(STATUS_CLOSED)}
+    by_priority = {}
+    total_closed = 0
+    total_breaches = dict.fromkeys(DEADLINES, 0)
+    for priority in PRIORITY_ORDER:
+        row = rows.get(priority)
+        closed = row["closed"] if row else 0
+        breaches = {deadline: row[f"{deadline}_breached"] if row else 0 for deadline in DEADLINES}
+        by_priority[priority] = compliance_group(closed, breaches)
+        total_closed += closed
+        for deadline in DEADLINES:
+            total_breaches[deadline] += breaches[deadline]
+    return {"total": compliance_group(total_closed, total_breaches), "by_priority": by_priority}

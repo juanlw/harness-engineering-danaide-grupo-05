@@ -282,13 +282,21 @@ def test_r10_marks_travel_with_every_ticket_view(client):
     listed = client.get("/tickets", headers=owner)
     assigned = client.post(f"/tickets/{ticket_id}/assign", json={"assignee": "agente-1"}, headers=agent)
     escalated = client.post(f"/tickets/{ticket_id}/escalate", headers=agent)
+    read_by_assignee = client.get(f"/tickets/{ticket_id}", headers=agent)
     closed = client.post(f"/tickets/{ticket_id}/close", headers=owner)
 
     for field in MARKS:
         assert created.json()[field] is False
-    for response in (fetched, listed, assigned, escalated, closed):
+    for response in (fetched, listed, assigned, escalated, read_by_assignee, closed):
         assert response.status_code == 200, response.text
-    views = [fetched.json(), listed.json()[0], assigned.json(), escalated.json(), closed.json()]
+    views = [
+        fetched.json(),
+        listed.json()[0],
+        assigned.json(),
+        escalated.json(),
+        read_by_assignee.json(),
+        closed.json(),
+    ]
     for view in views:
         assert view["first_response_breached"] is True
         assert view["resolution_breached"] is False
@@ -332,3 +340,16 @@ def test_r12_review_without_authentication_is_rejected(client):
     body = fetch(client, created["id"])
     assert body["first_response_breached"] is False
     assert body["level"] == 1
+
+
+def test_r1_review_skips_tickets_without_due_dates(client):
+    created, _ = create_ticket(client)
+    with connect() as conn:
+        conn.execute(
+            "UPDATE tickets SET first_response_due_at = NULL, resolution_due_at = NULL WHERE id = %s",
+            (created["id"],),
+        )
+
+    result = review(client)
+
+    assert result["marked"] == []

@@ -228,15 +228,21 @@ def review_sla(now, closed_status, max_level):
         rows = conn.execute(
             """
             SELECT t.id, t.level, t.assignee,
-                   NOT t.first_response_breached
-                   AND t.first_response_due_at < %(now)s
-                   AND NOT EXISTS (
-                       SELECT 1 FROM responses r
-                       WHERE r.ticket_id = t.id
-                         AND r.created_at <= t.first_response_due_at
+                   COALESCE(
+                       NOT t.first_response_breached
+                       AND t.first_response_due_at < %(now)s
+                       AND NOT EXISTS (
+                           SELECT 1 FROM responses r
+                           WHERE r.ticket_id = t.id
+                             AND r.created_at <= t.first_response_due_at
+                       ),
+                       false
                    ) AS first_response_new,
-                   NOT t.resolution_breached
-                   AND t.resolution_due_at < %(now)s AS resolution_new
+                   COALESCE(
+                       NOT t.resolution_breached
+                       AND t.resolution_due_at < %(now)s,
+                       false
+                   ) AS resolution_new
             FROM tickets t
             WHERE t.status <> %(closed)s
             ORDER BY t.created_at, t.id

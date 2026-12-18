@@ -11,7 +11,9 @@ pone la revisión de vencimientos (MDA-6). Esta fase agrega dos reportes de solo
 
 **Rol nuevo: operaciones.** Se suma el rol operaciones a los existentes (cliente y agente). Se obtiene
 igual que los otros roles: con login. En esta fase su único permiso nuevo es ver los reportes. Los reportes
-solo los ve operaciones: ni el cliente ni el agente pueden verlos.
+solo los ve operaciones: ni el cliente ni el agente pueden verlos. La consulta de un ticket por id ya deja
+pasar a cualquier rol que no sea cliente, así que operaciones también puede consultar cualquier ticket por
+id; el equipo lo acepta así y esta fase no cambia esa consulta.
 
 **Reporte de abiertos por nivel.** Cuenta los tickets que no están cerrados (estados `abierto` y
 `en proceso`), agrupados por nivel. Siempre trae los tres niveles (1, 2 y 3), con cero si no hay tickets en
@@ -83,6 +85,4 @@ Los reportes no modifican ningún ticket. Todos los datos son sintéticos (ver `
 
 ## Preguntas abiertas
 
-- Hoy la consulta de un ticket por id deja pasar a cualquier rol que no sea cliente.
-  Con el rol nuevo, operaciones podría consultar cualquier ticket por id. ¿Se acepta así o se restringe a
-  agentes? Esta fase no lo cambia salvo que el equipo lo pida (ver «Fuera de alcance»).
+Ninguna.

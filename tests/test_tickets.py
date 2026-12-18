@@ -15,6 +15,8 @@ TICKET_FIELDS = {
     "assignee",
     "first_response_due_at",
     "resolution_due_at",
+    "first_response_breached",
+    "resolution_breached",
 }
 
 

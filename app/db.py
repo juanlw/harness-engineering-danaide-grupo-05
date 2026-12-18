@@ -3,7 +3,10 @@ import os
 import psycopg
 from psycopg.rows import dict_row
 
-COLUMNS = "id, client, category, priority, description, status, level, created_at, assignee"
+COLUMNS = (
+    "id, client, category, priority, description, status, level, created_at, assignee, "
+    "first_response_due_at, resolution_due_at"
+)
 RESPONSE_COLUMNS = "id, ticket_id, author, text, created_at"
 
 
@@ -36,6 +39,18 @@ def init_db() -> None:
         )
         conn.execute(
             """
+            ALTER TABLE tickets
+            ADD COLUMN IF NOT EXISTS first_response_due_at timestamptz
+            """
+        )
+        conn.execute(
+            """
+            ALTER TABLE tickets
+            ADD COLUMN IF NOT EXISTS resolution_due_at timestamptz
+            """
+        )
+        conn.execute(
+            """
             CREATE TABLE IF NOT EXISTS responses (
                 id uuid PRIMARY KEY,
                 ticket_id uuid NOT NULL REFERENCES tickets(id),
@@ -52,15 +67,39 @@ def truncate_tickets() -> None:
         conn.execute("TRUNCATE responses, tickets")
 
 
-def insert_ticket(ticket_id, client, category, priority, description, status, level, created_at, assignee=None):
+def insert_ticket(
+    ticket_id,
+    client,
+    category,
+    priority,
+    description,
+    status,
+    level,
+    created_at,
+    first_response_due_at,
+    resolution_due_at,
+    assignee=None,
+):
     with connect() as conn:
         return conn.execute(
             f"""
             INSERT INTO tickets ({COLUMNS})
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING {COLUMNS}
             """,
-            (ticket_id, client, category, priority, description, status, level, created_at, assignee),
+            (
+                ticket_id,
+                client,
+                category,
+                priority,
+                description,
+                status,
+                level,
+                created_at,
+                assignee,
+                first_response_due_at,
+                resolution_due_at,
+            ),
         ).fetchone()
 
 

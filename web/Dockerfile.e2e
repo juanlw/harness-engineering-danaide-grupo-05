@@ -1,0 +1,11 @@
+# La versión de la imagen coincide con @playwright/test en package.json.
+FROM mcr.microsoft.com/playwright:v1.66.1-noble
+
+WORKDIR /web
+
+COPY package.json package-lock.json ./
+RUN npm ci
+
+COPY . .
+
+CMD ["npx", "playwright", "test"]

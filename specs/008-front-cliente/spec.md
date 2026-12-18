@@ -24,6 +24,10 @@ El front usa la API tal como está, sin cambiarla:
   tiene la marca de primera respuesta vencida o la de resolución vencida (MDA-6), se muestra un aviso de
   «vencido» junto a ese plazo.
 
+Para que cada criterio tenga su test reconocido al cerrar la fase, el equipo acordó adaptar
+`gates/trazabilidad.py` y `verificar_cierre.py` para que también reconozcan los tests del front. Es la
+primera tarea del plan.
+
 Si la API rechaza una operación, el front muestra el motivo y no da la operación por hecha. Los textos de la
 interfaz van en español. Todos los datos son sintéticos (ver `constitution.md`).
 
@@ -74,6 +78,4 @@ interfaz van en español. Todos los datos son sintéticos (ver `constitution.md`
 
 ## Preguntas abiertas
 
-- Hoy `gates/trazabilidad.py` y `verificar_cierre.py` solo reconocen tests de Python (`test_r<n>_…` en
-  archivos `test_*.py`). Para cerrar esta fase tienen que reconocer también los tests del front. ¿El equipo
-  acepta adaptar esos dos scripts como primera tarea del plan?
+Ninguna.

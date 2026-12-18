@@ -17,6 +17,7 @@ from app.db import (
     insert_ticket,
     list_responses,
     list_tickets,
+    review_sla,
 )
 
 PRIORITIES = frozenset({"Alta", "Baja", "Media", "Crítica"})
@@ -78,6 +79,8 @@ def ticket_json(row, responses=None) -> dict:
         "assignee": row["assignee"],
         "first_response_due_at": to_iso8601(row["first_response_due_at"]),
         "resolution_due_at": to_iso8601(row["resolution_due_at"]),
+        "first_response_breached": row["first_response_breached"],
+        "resolution_breached": row["resolution_breached"],
     }
     if responses is not None:
         payload["responses"] = [response_json(item) for item in responses]
@@ -269,3 +272,11 @@ def escalate(ticket_id: str, user: dict = Depends(current_user)):
         return reject(400, "el ticket ya está en el nivel máximo")
     row = set_ticket_level(parsed, current["level"] + 1)
     return ticket_json(row)
+
+
+@app.post("/sla/review")
+def sla_review(user: dict = Depends(current_user)):
+    if user["role"] != "agent":
+        return reject(400, "solo un agente puede revisar vencimientos")
+    marked = review_sla(datetime.now(timezone.utc), STATUS_CLOSED, MAX_LEVEL)
+    return {"marked": [str(ticket_id) for ticket_id in marked]}

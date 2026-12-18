@@ -32,6 +32,12 @@ services:
       API_URL: http://api:8000
     ports:
       - "127.0.0.1:5173:5173"
+    # Alias para Playwright: Chromium pasa a https cualquier host "web" (lista HSTS precargada);
+    # .test es un dominio reservado que no tiene ese problema.
+    networks:
+      default:
+        aliases:
+          - front.mesa.test
     depends_on:
       - api
     volumes:
@@ -45,7 +51,7 @@ services:
       dockerfile: Dockerfile.e2e
     profiles: ["test"]
     environment:
-      BASE_URL: http://web:5173
+      BASE_URL: http://front.mesa.test:5173
       API_URL: http://api:8000
     depends_on:
       - web

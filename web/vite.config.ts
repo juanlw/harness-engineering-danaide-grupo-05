@@ -11,8 +11,8 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     port: 5173,
-    // Solo estos Host: el navegador local y Playwright desde el contenedor "web" (evita DNS rebinding).
-    allowedHosts: ["localhost", "web"],
+    // Solo estos Host: el navegador local y Playwright desde la red de Compose (evita DNS rebinding).
+    allowedHosts: ["localhost", "front.mesa.test"],
     proxy: {
       "/api": {
         target: apiUrl,
@@ -28,7 +28,7 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/**/*.{ts,tsx}"],
-      exclude: ["src/main.tsx", "src/setupTests.ts", "src/**/*.test.{ts,tsx}"],
+      exclude: ["src/main.tsx", "src/setupTests.ts", "src/testing/**", "src/**/*.test.{ts,tsx}"],
       thresholds: { lines: 80, statements: 80, functions: 80, branches: 80 },
     },
   },

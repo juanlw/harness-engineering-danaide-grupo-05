@@ -24,3 +24,37 @@ services:
         condition: service_healthy
     volumes:
       - .:/app
+
+  # Front web (MDA-8). Vite reenvía /api a la API, así no hace falta CORS.
+  web:
+    build: ./web
+    environment:
+      API_URL: http://api:8000
+    ports:
+      - "127.0.0.1:5173:5173"
+    # Alias para Playwright: Chromium pasa a https cualquier host "web" (lista HSTS precargada);
+    # .test es un dominio reservado que no tiene ese problema.
+    networks:
+      default:
+        aliases:
+          - front.mesa.test
+    depends_on:
+      - api
+    volumes:
+      - ./web:/web
+      - /web/node_modules
+
+  # Pruebas de punta a punta del front contra la API real: docker compose run --rm e2e
+  e2e:
+    build:
+      context: ./web
+      dockerfile: Dockerfile.e2e
+    profiles: ["test"]
+    environment:
+      BASE_URL: http://front.mesa.test:5173
+      API_URL: http://api:8000
+    depends_on:
+      - web
+    volumes:
+      - ./web:/web
+      - /web/node_modules

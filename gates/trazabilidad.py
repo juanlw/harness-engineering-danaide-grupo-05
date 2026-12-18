@@ -12,6 +12,7 @@ verdad cubra el criterio lo sigue mirando una persona en el PR.
 import os
 import re
 import sys
+from fnmatch import fnmatch
 from pathlib import Path
 
 BACKLOG = Path("specs/backlog.md")
@@ -23,6 +24,9 @@ CLAVE = re.compile(r"MDA-\d+", re.I)
 LINK_SPEC = re.compile(r"\]\(([^)]*spec\.md)\)")
 CRITERIO = re.compile(r"^\s*(?:[-*]\s+)?(?:\*\*)?R(\d+)(?:\*\*|\s*[.:)–—-])", re.M | re.I)
 TEST_POR_NOMBRE = re.compile(r"^\s*(?:async\s+)?def\s+test_r(\d+)(?:_|\()", re.M | re.I)
+# Tests del front (Vitest y Playwright): el título del test empieza con test_r<n>_.
+TEST_FRONT_POR_NOMBRE = re.compile(r"""\b(?:test|it)(?:\.\w+)?\(\s*['"`]test_r(\d+)_""", re.I)
+PATRONES_FRONT = ("*.test.ts", "*.test.tsx", "*.spec.ts", "*.spec.tsx")
 
 
 def anotar(nivel, mensaje):
@@ -55,13 +59,25 @@ def spec_de(clave, link):
     return None
 
 
+def archivos_del_proyecto():
+    """Recorre el repo sin entrar en las carpetas excluidas (node_modules incluido)."""
+    for carpeta, subcarpetas, archivos in os.walk("."):
+        subcarpetas[:] = [nombre for nombre in subcarpetas if nombre not in EXCLUIR]
+        for nombre in archivos:
+            yield Path(carpeta) / nombre
+
+
 def tests_por_criterio():
     cubiertos = set()
-    for archivo in Path(".").rglob("test_*.py"):
-        if any(parte in EXCLUIR for parte in archivo.parts):
+    for archivo in archivos_del_proyecto():
+        if fnmatch(archivo.name, "test_*.py"):
+            patron = TEST_POR_NOMBRE
+        elif any(fnmatch(archivo.name, front) for front in PATRONES_FRONT):
+            patron = TEST_FRONT_POR_NOMBRE
+        else:
             continue
         texto = archivo.read_text(encoding="utf-8", errors="ignore")
-        cubiertos.update(int(n) for n in TEST_POR_NOMBRE.findall(texto))
+        cubiertos.update(int(n) for n in patron.findall(texto))
     return cubiertos
 
 

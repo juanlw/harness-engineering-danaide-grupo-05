@@ -10,7 +10,7 @@ El número de la fase no es el número de la historia: el orden lo decide el equ
 - [x] 005 – MDA-4 – SLA por prioridad: vencimientos de primera respuesta y de resolución → [spec](005-sla/spec.md)
 - [x] 006 – MDA-6 – SLA vencido: marcar el ticket y escalarlo → [spec](006-sla-vencido/spec.md)
 - [x] 007 – MDA-7 – Reportes para operaciones: abiertos por nivel y cumplimiento de SLA → [spec](007-reportes/spec.md)
-- [ ] 008 – MDA-8 – Front web de cliente: login, crear, ver y cerrar sus tickets (`specs/008-front-cliente`)
+- [x] 008 – MDA-8 – Front web de cliente: login, crear, ver y cerrar sus tickets → [spec](008-front-cliente/spec.md)
 - [ ] 009 – MDA-11 – Listado de tickets para agentes en la API (`specs/009-listado-agentes`)
 - [ ] 010 – MDA-9 – Front web de agente: asignar, responder, escalar, cerrar y revisar vencimientos (`specs/010-front-agente`)
 - [ ] 011 – MDA-10 – Front web de operaciones: tablero de abiertos por nivel y cumplimiento de SLA (`specs/011-front-operaciones`)

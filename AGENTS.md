@@ -28,7 +28,10 @@ API para gestionar tickets de soporte con SLA y escalamiento. Misión, stack, ca
 ## Cómo se corre
 
 - App y tests: `docker compose run --rm api pytest -q` (stack en `docker-compose.yml` y `Dockerfile`).
-- Cierre de fase: `python .cursor/skills/cerrar-fase/verificar_cierre.py`. Ese script corre los tests vía Docker Compose (`COMANDO_TESTS`) sobre `tests/`.
+- Front web (`web/`): `docker compose up web` y abrir http://localhost:5173. Typecheck y tests de componentes:
+  `docker compose run --rm web sh -c 'npx tsc --noEmit && npx vitest run --coverage'`. Punta a punta contra la
+  API real: `docker compose run --rm e2e`. Los tests del front llevan el título `test_r<n>_…`.
+- Cierre de fase: `python .cursor/skills/cerrar-fase/verificar_cierre.py`. Ese script corre los tests vía Docker Compose (`COMANDO_TESTS`) sobre `tests/` y, si existe `web/package.json`, también Vitest y Playwright.
 - Tests del verificador: `python -m pytest .cursor/skills/cerrar-fase/tests -q`.
 - Gates / eval locales: `python gates/trazabilidad.py`, `python evals/eval_spec.py`, y `python -m pytest -q evals/tests gates/tests .cursor/hooks/tests`.
 

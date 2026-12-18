@@ -4,3 +4,8 @@ __pycache__/
 htmlcov/
 *.pyc
 .env
+node_modules/
+web/coverage/
+web/dist/
+web/playwright-report/
+web/test-results/

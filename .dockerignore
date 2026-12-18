@@ -5,3 +5,4 @@
 .coverage
 htmlcov
 .env
+web/node_modules

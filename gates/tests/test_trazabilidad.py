@@ -67,3 +67,22 @@ def test_spec_por_encabezado_sin_link(repo):
 def test_sin_backlog_pasa(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     assert trazabilidad.main() == 0
+
+
+def test_tests_del_front_cuentan_por_titulo(repo):
+    backlog(repo, "x")
+    (repo / "tests/test_tickets.py").write_text("def test_r1_crea():\n    pass\n", encoding="utf-8")
+    (repo / "web/src").mkdir(parents=True)
+    (repo / "web/src/login.test.tsx").write_text(
+        "it('test_r2_inicia_sesion', () => {})\n", encoding="utf-8")
+    assert trazabilidad.main() == 0
+
+
+def test_tests_del_front_en_node_modules_no_cuentan(repo, capsys):
+    backlog(repo, "x")
+    (repo / "tests/test_tickets.py").write_text("def test_r1_crea():\n    pass\n", encoding="utf-8")
+    (repo / "web/node_modules/lib").mkdir(parents=True)
+    (repo / "web/node_modules/lib/x.spec.ts").write_text(
+        "test('test_r2_ajeno', () => {})\n", encoding="utf-8")
+    assert trazabilidad.main() == 1
+    assert "R2" in capsys.readouterr().out

@@ -16,6 +16,8 @@ Acuerdos del proyecto. Cambian poco y con acuerdo del equipo.
 - Python con FastAPI.
 - PostgreSQL como base de datos.
 - pytest para las pruebas.
+- Front web: React con TypeScript, Vite y Tailwind CSS, en la carpeta `web/`. Consume la API; no accede a la
+  base de datos.
 - Todo corre con Docker Compose.
 - No se suman otras herramientas o dependencias sin acuerdo del equipo.
 
@@ -23,6 +25,8 @@ Acuerdos del proyecto. Cambian poco y con acuerdo del equipo.
 
 - Cobertura de pruebas mínima del 80 %.
 - Las pruebas se escriben con pytest y corren dentro de Docker Compose.
+- En el front, las pruebas de componentes se escriben con Vitest y las de punta a punta, en navegador contra
+  la API real, con Playwright. Corren dentro de Docker Compose y exigen la misma cobertura mínima del 80 %.
 
 ## Seguridad y datos
 

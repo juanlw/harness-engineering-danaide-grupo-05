@@ -8,7 +8,7 @@ import { TicketList } from "./TicketList";
 
 interface Props {
   session: Session;
-  onLogout: () => void;
+  onLogout: (reason?: string) => void;
 }
 
 export function ClientHome({ session, onLogout }: Props) {
@@ -19,7 +19,7 @@ export function ClientHome({ session, onLogout }: Props) {
   const handle = useCallback(
     (err: unknown) => {
       if (err instanceof ApiError && err.status === 401) {
-        onLogout();
+        onLogout(`Tu sesión ya no es válida (${err.message}). Ingresá de nuevo.`);
         return;
       }
       setError(err instanceof Error ? err.message : "Ocurrió un error.");
@@ -44,16 +44,20 @@ export function ClientHome({ session, onLogout }: Props) {
     }
   }
 
+  // Si la operación sale bien y falla lo que se recarga después, el error va a la página: la operación
+  // quedó hecha y el formulario o el detalle no la muestran como fallida.
   async function create(ticket: NewTicket) {
     const created = await createTicket(session.token, ticket);
-    await refresh();
+    setTickets((current) => [...current.filter((item) => item.id !== created.id), created]);
     setSelected(created);
+    refresh().catch(handle);
   }
 
   async function close(id: string) {
-    await closeTicket(session.token, id);
-    const [detail] = await Promise.all([getTicket(session.token, id), refresh()]);
-    setSelected(detail);
+    const closed = await closeTicket(session.token, id);
+    setTickets((current) => current.map((item) => (item.id === id ? { ...item, ...closed } : item)));
+    setSelected((current) => (current ? { ...current, ...closed, responses: current.responses } : closed));
+    refresh().catch(handle);
   }
 
   return (
@@ -64,7 +68,7 @@ export function ClientHome({ session, onLogout }: Props) {
           <span className="text-slate-600">
             Hola, <strong>{session.name}</strong>
           </span>
-          <button type="button" onClick={onLogout} className="rounded-md border border-slate-300 px-3 py-1.5">
+          <button type="button" onClick={() => onLogout()} className="rounded-md border border-slate-300 px-3 py-1.5">
             Cerrar sesión
           </button>
         </div>

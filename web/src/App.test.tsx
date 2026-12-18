@@ -92,7 +92,7 @@ describe("login y sesión", () => {
     expect(screen.getByLabelText("Tu nombre")).toBeInTheDocument();
   });
 
-  it("test_r3_expired_credential_returns_to_login", async () => {
+  it("test_r12_expired_credential_returns_to_login_with_reason", async () => {
     loggedIn();
     installFakeApi([], (call) =>
       call.path === "/tickets" ? { status: 401, body: { detail: "login requerido" } } : undefined,
@@ -100,6 +100,7 @@ describe("login y sesión", () => {
     render(<App />);
 
     expect(await screen.findByLabelText("Tu nombre")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("login requerido");
     expect(localStorage.length).toBe(0);
   });
 });
@@ -387,6 +388,53 @@ describe("rechazos de la API", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("rol inválido");
     expect(localStorage.length).toBe(0);
+  });
+
+  it("test_r12_create_done_but_reload_failed_is_not_shown_as_failed", async () => {
+    loggedIn();
+    let lists = 0;
+    installFakeApi([], (call) => {
+      if (call.method === "GET" && call.path === "/tickets") {
+        lists += 1;
+        if (lists > 1) return { status: 500, body: { detail: "error al listar" } };
+      }
+      return undefined;
+    });
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByText("Todavía no tenés tickets.");
+
+    await fillForm(user, { category: "Abierto", priority: "Alta", description: "quedó creado" });
+
+    const form = screen.getByRole("form", { name: "Nuevo ticket" });
+    expect(await screen.findByRole("alert")).toHaveTextContent("error al listar");
+    expect(within(form).queryByRole("alert")).not.toBeInTheDocument();
+    expect(within(form).getByLabelText("Descripción")).toHaveValue("");
+    const list = screen.getByRole("list", { name: "Mis tickets" });
+    expect(within(list).getByText("quedó creado")).toBeInTheDocument();
+  });
+
+  it("test_r12_close_done_but_reload_failed_still_shows_closed", async () => {
+    loggedIn();
+    const ticket = makeTicket({ description: "cerrado igual", status: "en proceso" });
+    let lists = 0;
+    installFakeApi([ticket], (call) => {
+      if (call.method === "GET" && call.path === "/tickets") {
+        lists += 1;
+        if (lists > 1) return { status: 500, body: { detail: "error al listar" } };
+      }
+      return undefined;
+    });
+    const user = userEvent.setup();
+    render(<App />);
+
+    const detail = await openTicket(user, "cerrado igual");
+    await user.click(within(detail).getByRole("button", { name: "Cerrar ticket" }));
+    await user.click(within(detail).getByRole("button", { name: "Confirmar cierre" }));
+
+    await waitFor(() => expect(within(detail).getByTestId("detail-status")).toHaveTextContent("cerrado"));
+    expect(within(detail).queryByRole("alert")).not.toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("error al listar");
   });
 
   it("test_r12_unreachable_api_shows_reason", async () => {

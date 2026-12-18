@@ -3,9 +3,14 @@ import { login, ApiError } from "../api";
 import type { Session } from "../types";
 import { ErrorMessage } from "./ErrorMessage";
 
-export function Login({ onLogin }: { onLogin: (session: Session) => void }) {
+interface Props {
+  onLogin: (session: Session) => void;
+  notice?: string | null;
+}
+
+export function Login({ onLogin, notice = null }: Props) {
   const [name, setName] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(notice);
   const [busy, setBusy] = useState(false);
 
   async function submit(event: FormEvent) {

@@ -7,11 +7,13 @@ verificar el contenido de cada test.
 Ajustar al repo del grupo: COMANDO_TESTS (abajo). Si pytest no corre o falla, el verificador
 igual lista qué criterios tienen un test con su nombre y cuáles no, y no marca nada.
 """
+import os
 import re
 import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
+from fnmatch import fnmatch
 from pathlib import Path
 
 # Comando de tests. El verificador le agrega --junitxml=<archivo> al final.
@@ -76,12 +78,12 @@ def tests_por_nombre(carpeta, front=None):
         texto = archivo.read_text(encoding='utf-8', errors='ignore')
         encontrados.update(int(n) for n in TEST_POR_NOMBRE.findall(texto))
     if front is not None and front.is_dir():
-        for patron in PATRONES_FRONT:
-            for archivo in front.rglob(patron):
-                if 'node_modules' in archivo.parts:
-                    continue
-                texto = archivo.read_text(encoding='utf-8', errors='ignore')
-                encontrados.update(int(n) for n in TEST_FRONT_POR_NOMBRE.findall(texto))
+        for carpeta, subcarpetas, archivos in os.walk(front):
+            subcarpetas[:] = [nombre for nombre in subcarpetas if nombre != 'node_modules']
+            for nombre in archivos:
+                if any(fnmatch(nombre, patron) for patron in PATRONES_FRONT):
+                    texto = (Path(carpeta) / nombre).read_text(encoding='utf-8', errors='ignore')
+                    encontrados.update(int(n) for n in TEST_FRONT_POR_NOMBRE.findall(texto))
     return encontrados
 
 

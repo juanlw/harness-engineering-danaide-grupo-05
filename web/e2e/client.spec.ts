@@ -55,79 +55,161 @@ test("test_r1_login_with_name_shows_own_tickets", async ({ page, request }) => {
   await expect(page.getByText("ticket ajeno e2e")).toHaveCount(0);
 });
 
-test("test_r2_and_r3_session_survives_reload_until_logout", async ({ page }) => {
+test("test_r2_session_survives_reload", async ({ page }) => {
   await uiLogin(page, uniqueName("cliente"));
 
   await page.reload();
+
   await expect(page.getByRole("button", { name: "Cerrar sesión" })).toBeVisible();
+});
+
+test("test_r3_logout_returns_to_login_and_forgets_session", async ({ page }) => {
+  await uiLogin(page, uniqueName("cliente"));
 
   await page.getByRole("button", { name: "Cerrar sesión" }).click();
+
   await expect(page.getByLabel("Tu nombre")).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("Tu nombre")).toBeVisible();
 });
 
-test("test_r4_r5_r6_list_and_detail_show_fields_responses_and_local_dates", async ({ page, request }) => {
+async function ticketWithResponse(page: Page, request: APIRequestContext) {
   const name = uniqueName("cliente");
   const token = await apiLogin(request, name, "client");
   const ticket = await apiCreate(request, token, "detalle e2e", "Crítica");
   await apiAssignAndRespond(request, ticket.id, "lo estamos viendo e2e");
-
   await uiLogin(page, name);
+  return ticket;
+}
+
+test("test_r4_list_shows_summary_and_due_dates", async ({ page, request }) => {
+  const ticket = await ticketWithResponse(page, request);
+
   const item = ticketItem(page, "detalle e2e");
   await expect(item).toContainText("Prioridad Crítica");
   await expect(item).toContainText("Estado en proceso");
   await expect(item).toContainText("Nivel 1");
-
   const times = item.locator("time");
   await expect(times).toHaveCount(2);
   await expect(times.nth(0)).toHaveAttribute("datetime", ticket.first_response_due_at);
-  const expectedLocal = new Intl.DateTimeFormat("es-AR", {
-    dateStyle: "short",
-    timeStyle: "short",
-    hourCycle: "h23",
-    timeZone: "America/Argentina/Buenos_Aires",
-  }).format(new Date(ticket.first_response_due_at));
-  await expect(times.nth(0)).toHaveText(expectedLocal);
+  await expect(times.nth(1)).toHaveAttribute("datetime", ticket.resolution_due_at);
+});
 
-  await item.click();
+test("test_r5_detail_shows_responses", async ({ page, request }) => {
+  await ticketWithResponse(page, request);
+
+  await ticketItem(page, "detalle e2e").click();
+
   const detail = page.getByRole("region", { name: "Detalle del ticket" });
   await expect(detail.getByRole("list", { name: "Respuestas" })).toContainText("lo estamos viendo e2e");
 });
 
-test("test_r8_and_r9_form_validates_and_creates_ticket", async ({ page }) => {
+test("test_r6_due_dates_in_browser_local_time", async ({ page, request }) => {
+  const ticket = await ticketWithResponse(page, request);
+
+  const times = ticketItem(page, "detalle e2e").locator("time");
+  const local = new Intl.DateTimeFormat("es-AR", {
+    dateStyle: "short",
+    timeStyle: "short",
+    hourCycle: "h23",
+    timeZone: "America/Argentina/Buenos_Aires",
+  });
+  await expect(times.nth(0)).toHaveText(local.format(new Date(ticket.first_response_due_at)));
+  await expect(times.nth(1)).toHaveText(local.format(new Date(ticket.resolution_due_at)));
+});
+
+test("test_r7_breached_deadline_shows_vencido", async ({ page }) => {
+  // La API real no permite adelantar el reloj: el ticket vencido llega por la respuesta del listado.
+  const name = uniqueName("cliente");
+  await page.route("**/api/tickets", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const response = await route.fetch();
+    const now = new Date().toISOString();
+    await route.fulfill({
+      response,
+      json: [
+        {
+          id: "00000000-0000-4000-8000-000000000777",
+          client: name,
+          category: "Abierto",
+          priority: "Alta",
+          description: "vencido e2e",
+          status: "abierto",
+          level: 1,
+          created_at: now,
+          assignee: null,
+          first_response_due_at: now,
+          resolution_due_at: now,
+          first_response_breached: true,
+          resolution_breached: false,
+        },
+      ],
+    });
+  });
+
+  await uiLogin(page, name);
+
+  const item = ticketItem(page, "vencido e2e");
+  await expect(item.getByText("vencido", { exact: true })).toHaveCount(1);
+});
+
+test("test_r8_valid_form_creates_ticket", async ({ page }) => {
   await uiLogin(page, uniqueName("cliente"));
   const form = page.getByRole("form", { name: "Nuevo ticket" });
 
   await form.getByLabel("Categoría").selectOption("Abierto");
   await form.getByLabel("Prioridad").selectOption("Media");
-  await form.getByLabel("Descripción").fill("x".repeat(101));
-  await form.getByRole("button", { name: "Crear ticket" }).click();
-  await expect(form.getByRole("list", { name: "Errores del formulario" })).toContainText("más de 100 caracteres");
-  await expect(page.getByText("Todavía no tenés tickets.")).toBeVisible();
-
   await form.getByLabel("Descripción").fill("creado desde el front e2e");
   await form.getByRole("button", { name: "Crear ticket" }).click();
+
   await expect(ticketItem(page, "creado desde el front e2e")).toContainText("Prioridad Media");
 });
 
-test("test_r10_and_r11_close_ticket_in_progress", async ({ page, request }) => {
+test("test_r9_invalid_form_is_not_sent", async ({ page }) => {
+  await uiLogin(page, uniqueName("cliente"));
+  const form = page.getByRole("form", { name: "Nuevo ticket" });
+  let posts = 0;
+  page.on("request", (req) => {
+    if (req.method() === "POST" && req.url().endsWith("/api/tickets")) posts += 1;
+  });
+
+  await form.getByLabel("Categoría").selectOption("Abierto");
+  await form.getByLabel("Prioridad").selectOption("Media");
+  await form.getByLabel("Descripción").fill("x".repeat(101));
+  await form.getByRole("button", { name: "Crear ticket" }).click();
+
+  await expect(form.getByRole("list", { name: "Errores del formulario" })).toContainText("más de 100 caracteres");
+  await expect(page.getByText("Todavía no tenés tickets.")).toBeVisible();
+  expect(posts).toBe(0);
+});
+
+async function twoTickets(page: Page, request: APIRequestContext) {
   const name = uniqueName("cliente");
   const token = await apiLogin(request, name, "client");
   await apiCreate(request, token, "sin asignar e2e");
   const assigned = await apiCreate(request, token, "para cerrar e2e");
   await apiAssignAndRespond(request, assigned.id);
-
   await uiLogin(page, name);
-  const detail = page.getByRole("region", { name: "Detalle del ticket" });
+  return page.getByRole("region", { name: "Detalle del ticket" });
+}
+
+test("test_r10_close_offered_only_in_progress", async ({ page, request }) => {
+  const detail = await twoTickets(page, request);
 
   await ticketItem(page, "sin asignar e2e").click();
   await expect(detail).toContainText("sin asignar e2e");
   await expect(detail.getByRole("button", { name: "Cerrar ticket" })).toHaveCount(0);
+  await ticketItem(page, "para cerrar e2e").click();
+  await expect(detail.getByRole("button", { name: "Cerrar ticket" })).toBeVisible();
+});
+
+test("test_r11_confirmed_close_shows_closed", async ({ page, request }) => {
+  const detail = await twoTickets(page, request);
 
   await ticketItem(page, "para cerrar e2e").click();
   await detail.getByRole("button", { name: "Cerrar ticket" }).click();
   await detail.getByRole("button", { name: "Confirmar cierre" }).click();
+
   await expect(detail.getByTestId("detail-status")).toHaveText("cerrado");
   await expect(ticketItem(page, "para cerrar e2e")).toContainText("Estado cerrado");
 });

@@ -1,6 +1,7 @@
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
+from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import Body, Depends, FastAPI, Header, HTTPException
 from fastapi.responses import JSONResponse
@@ -284,7 +285,7 @@ def sla_review(user: dict = Depends(current_user)):
     return {"marked": [str(ticket_id) for ticket_id in marked]}
 
 
-LEVELS = (1, 2, 3)
+LEVELS = tuple(range(INITIAL_LEVEL, MAX_LEVEL + 1))
 PRIORITY_ORDER = ("Crítica", "Alta", "Media", "Baja")
 DEADLINES = ("first_response", "resolution")
 
@@ -297,7 +298,10 @@ def require_operations(user: dict) -> JSONResponse | None:
 
 def compliance(closed: int, breached: int) -> dict:
     met = closed - breached
-    pct = round(met * 100 / closed, 1) if closed else None
+    pct = None
+    if closed:
+        exact = Decimal(met * 100) / Decimal(closed)
+        pct = float(exact.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
     return {"closed": closed, "breached": breached, "met": met, "compliance_pct": pct}
 
 

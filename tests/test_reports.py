@@ -77,7 +77,10 @@ def test_r2_open_report_counts_open_and_in_progress_by_level(client):
     in_progress, _ = create(client)
     assign(client, in_progress)
     level_three, _ = create(client)
-    set_fields(level_three, level=3)
+    agent = assign(client, level_three)
+    for _ in range(2):
+        escalated = client.post(f"/tickets/{level_three}/escalate", headers=agent)
+        assert escalated.status_code == 200, escalated.text
 
     report = open_report(client)
 
@@ -143,6 +146,14 @@ def test_r5_compliance_percentage_rounded_to_one_decimal(client):
 
     assert total["first_response"]["compliance_pct"] == 66.7
     assert total["resolution"]["compliance_pct"] == 100.0
+
+
+def test_r5_compliance_percentage_rounds_half_up(client):
+    from app.main import compliance
+
+    assert compliance(400, 351)["compliance_pct"] == 12.3
+    assert compliance(8, 7)["compliance_pct"] == 12.5
+    assert compliance(3, 1)["compliance_pct"] == 66.7
 
 
 def test_r6_without_closed_tickets_counts_are_zero_and_percentage_empty(client):

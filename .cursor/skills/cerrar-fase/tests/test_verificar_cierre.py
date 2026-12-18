@@ -71,6 +71,21 @@ class CierreTest(unittest.TestCase):
         self.assertIn('con test por nombre: R1', salida)
         self.assertIn('sin test: R2', salida)
 
+    def test_tests_del_front_cuentan_por_nombre(self):
+        (self.root / 'web' / 'src').mkdir(parents=True)
+        (self.root / 'web' / 'src' / 'demo.test.tsx').write_text(
+            "it('test_r2_desde_el_front', () => {})\n", encoding='utf-8')
+        salida = self.verificar('import modulo_que_no_existe\ndef test_r1_ok(): assert True\n', False)
+        self.assertIn('con test por nombre: R1, R2', salida)
+
+    def test_nombres_junit_con_prefijo(self):
+        sys.path.insert(0, str(SCRIPT.parent))
+        import verificar_cierre
+        for nombre in ('test_r3_algo', 'Login > test_r3_algo', 'app.spec.ts › test_r3_algo'):
+            with self.subTest(nombre=nombre):
+                self.assertEqual(verificar_cierre.CASO_APROBABLE.search(nombre).group(1), '3')
+        self.assertIsNone(verificar_cierre.CASO_APROBABLE.search('mytest_r3_algo'))
+
 
 if __name__ == '__main__':
     unittest.main()

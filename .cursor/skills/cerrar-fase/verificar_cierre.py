@@ -23,6 +23,18 @@ COMANDO_TESTS = [
 CARPETA_TESTS = 'tests'
 REPORTE_EN_CONTENEDOR = '/tmp/cierre/pytest.xml'
 
+# Front web (si existe web/package.json y el repo usa compose): cada comando deja un reporte JUnit en
+# /tmp/cierre/<archivo>. El título de cada test del front empieza con test_r<n>_.
+CARPETA_FRONT = 'web'
+COMANDOS_FRONT = [
+    (['docker', 'compose', 'run', '--rm', '-v', '{tmp}:/tmp/cierre', 'web',
+      'npx', 'vitest', 'run', '--coverage', '--reporter=default', '--reporter=junit',
+      '--outputFile.junit=/tmp/cierre/vitest.xml'], 'vitest.xml'),
+    (['docker', 'compose', 'run', '--rm', '-v', '{tmp}:/tmp/cierre',
+      '-e', 'PLAYWRIGHT_JUNIT_OUTPUT_FILE=/tmp/cierre/playwright.xml', 'e2e',
+      'npx', 'playwright', 'test', '--reporter=list,junit'], 'playwright.xml'),
+]
+
 
 def comando_de_tests(root):
     """Usa Docker cuando el repo tiene compose. Un repo temporal sin compose sigue en pytest local."""
@@ -42,6 +54,10 @@ def ruta_docker(ruta):
 # «- **R1.** …», «- R1. …», «**R1. Creación:** …», «- **R1 — H4:** …», «R1. …».
 CRITERIO = re.compile(r'^\s*(?:[-*]\s+)?(?:\*\*)?R(\d+)(?:\*\*|\s*[.:)–—-])', re.M | re.I)
 TEST_POR_NOMBRE = re.compile(r'^\s*(?:async\s+)?def\s+test_r(\d+)(?:_|\()', re.M | re.I)
+TEST_FRONT_POR_NOMBRE = re.compile(r"""\b(?:test|it)(?:\.\w+)?\(\s*['"`]test_r(\d+)_""", re.I)
+PATRONES_FRONT = ('*.test.ts', '*.test.tsx', '*.spec.ts', '*.spec.tsx')
+# En el reporte JUnit el nombre puede venir con prefijos (describe, archivo): se busca test_r<n>.
+CASO_APROBABLE = re.compile(r'(?<![\w])test_r(\d+)(?:_|\[|$)', re.I)
 
 
 def fail(message):
@@ -53,13 +69,35 @@ def lista(numeros):
     return ', '.join(f'R{n}' for n in sorted(numeros)) or 'ninguno'
 
 
-def tests_por_nombre(carpeta):
+def tests_por_nombre(carpeta, front=None):
     """Criterios que tienen al menos un test con su id en el nombre (sin correrlos)."""
     encontrados = set()
     for archivo in carpeta.rglob('test*.py'):
         texto = archivo.read_text(encoding='utf-8', errors='ignore')
         encontrados.update(int(n) for n in TEST_POR_NOMBRE.findall(texto))
+    if front is not None and front.is_dir():
+        for patron in PATRONES_FRONT:
+            for archivo in front.rglob(patron):
+                if 'node_modules' in archivo.parts:
+                    continue
+                texto = archivo.read_text(encoding='utf-8', errors='ignore')
+                encontrados.update(int(n) for n in TEST_FRONT_POR_NOMBRE.findall(texto))
     return encontrados
+
+
+def corridas(root, tmp):
+    """Comandos a correr y el reporte JUnit local que deja cada uno."""
+    comando_base, reporte_contenedor = comando_de_tests(root)
+    destino = reporte_contenedor or str(Path(tmp) / 'pytest.xml')
+    montaje = ruta_docker(tmp) if reporte_contenedor else tmp
+    lista_corridas = [
+        ([parte.replace('{tmp}', montaje) for parte in comando_base] + [f'--junitxml={destino}'],
+         Path(tmp) / 'pytest.xml'),
+    ]
+    if reporte_contenedor and (root / CARPETA_FRONT / 'package.json').is_file():
+        for comando, archivo in COMANDOS_FRONT:
+            lista_corridas.append(([parte.replace('{tmp}', montaje) for parte in comando], Path(tmp) / archivo))
+    return lista_corridas
 
 
 def main():
@@ -85,30 +123,26 @@ def main():
     carpeta = root / CARPETA_TESTS
     if not carpeta.is_dir():
         return fail(f'falta la carpeta {CARPETA_TESTS}; criterios sin test: {lista(expected)}')
-    con_nombre = tests_por_nombre(carpeta) & expected
+    con_nombre = tests_por_nombre(carpeta, root / CARPETA_FRONT) & expected
     detalle = f'con test por nombre: {lista(con_nombre)}; sin test: {lista(expected - con_nombre)}'
     with tempfile.TemporaryDirectory(prefix='cierre-fase-') as tmp:
-        report = Path(tmp) / 'pytest.xml'
-        comando_base, reporte_contenedor = comando_de_tests(root)
-        destino = reporte_contenedor or str(report)
-        montaje = ruta_docker(tmp) if reporte_contenedor else tmp
-        comando = [parte.replace('{tmp}', montaje) for parte in comando_base] + [f'--junitxml={destino}']
-        try:
-            result = subprocess.run(comando, cwd=root, check=False)
-        except OSError as exc:
-            return fail(f'no se pudo correr los tests ({exc}). Sin correr: {detalle}')
-        if result.returncode != 0 or not report.is_file():
-            return fail(f'los tests fallaron o no produjeron reporte (código {result.returncode}). '
-                        f'Sin correr: {detalle}')
-        try:
-            document = ET.parse(report)
-        except (ET.ParseError, OSError) as exc:
-            return fail(f'reporte de pytest inválido: {exc}')
         passed = set()
-        for case in document.iter('testcase'):
-            match = re.match(r'test_r(\d+)(?:_|\[|$)', case.get('name', ''), re.I)
-            if match and not any(case.find(tag) is not None for tag in ('failure', 'error', 'skipped')):
-                passed.add(int(match.group(1)))
+        for comando, report in corridas(root, tmp):
+            try:
+                result = subprocess.run(comando, cwd=root, check=False)
+            except OSError as exc:
+                return fail(f'no se pudo correr los tests ({exc}). Sin correr: {detalle}')
+            if result.returncode != 0 or not report.is_file():
+                return fail(f'los tests fallaron o no produjeron reporte (código {result.returncode}, '
+                            f'{report.name}). Sin correr: {detalle}')
+            try:
+                document = ET.parse(report)
+            except (ET.ParseError, OSError) as exc:
+                return fail(f'reporte de tests inválido ({report.name}): {exc}')
+            for case in document.iter('testcase'):
+                match = CASO_APROBABLE.search(case.get('name', ''))
+                if match and not any(case.find(tag) is not None for tag in ('failure', 'error', 'skipped')):
+                    passed.add(int(match.group(1)))
         missing = expected - passed
         if missing:
             return fail(f'sin test aprobado: {lista(missing)}')
@@ -122,7 +156,7 @@ def main():
         return fail(f'se esperaba una casilla abierta de {key}; encontradas: {len(matches)}')
     lines[matches[0]] = re.sub(r'^(\s*- )\[ \]', r'\1[x]', lines[matches[0]], count=1)
     backlog.write_text(''.join(lines), encoding='utf-8', newline='')
-    print(f'{key}: pytest aprobado y un test aprobado por criterio; backlog marcado. Revisar los tests antes del PR.')
+    print(f'{key}: tests aprobados y un test aprobado por criterio; backlog marcado. Revisar los tests antes del PR.')
     return 0
 
 

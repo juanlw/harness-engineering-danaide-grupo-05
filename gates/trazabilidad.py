@@ -23,6 +23,9 @@ CLAVE = re.compile(r"MDA-\d+", re.I)
 LINK_SPEC = re.compile(r"\]\(([^)]*spec\.md)\)")
 CRITERIO = re.compile(r"^\s*(?:[-*]\s+)?(?:\*\*)?R(\d+)(?:\*\*|\s*[.:)–—-])", re.M | re.I)
 TEST_POR_NOMBRE = re.compile(r"^\s*(?:async\s+)?def\s+test_r(\d+)(?:_|\()", re.M | re.I)
+# Tests del front (Vitest y Playwright): el título del test empieza con test_r<n>_.
+TEST_FRONT_POR_NOMBRE = re.compile(r"""\b(?:test|it)(?:\.\w+)?\(\s*['"`]test_r(\d+)_""", re.I)
+PATRONES_FRONT = ("*.test.ts", "*.test.tsx", "*.spec.ts", "*.spec.tsx")
 
 
 def anotar(nivel, mensaje):
@@ -62,6 +65,12 @@ def tests_por_criterio():
             continue
         texto = archivo.read_text(encoding="utf-8", errors="ignore")
         cubiertos.update(int(n) for n in TEST_POR_NOMBRE.findall(texto))
+    for patron in PATRONES_FRONT:
+        for archivo in Path(".").rglob(patron):
+            if any(parte in EXCLUIR for parte in archivo.parts):
+                continue
+            texto = archivo.read_text(encoding="utf-8", errors="ignore")
+            cubiertos.update(int(n) for n in TEST_FRONT_POR_NOMBRE.findall(texto))
     return cubiertos
 
 

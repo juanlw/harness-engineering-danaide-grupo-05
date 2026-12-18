@@ -12,6 +12,8 @@ TICKET_FIELDS = {
     "level",
     "created_at",
     "assignee",
+    "first_response_due_at",
+    "resolution_due_at",
 }
 
 

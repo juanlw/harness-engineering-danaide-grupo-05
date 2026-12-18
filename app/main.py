@@ -1,6 +1,6 @@
 import uuid
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import Body, Depends, FastAPI, Header, HTTPException
 from fastapi.responses import JSONResponse
@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from app.auth import ROLES, issue_token, user_from_token
 from app.db import (
     assign_ticket,
+    backfill_missing_due_dates,
     close_ticket,
     get_ticket,
     set_ticket_level,
@@ -19,6 +20,13 @@ from app.db import (
 )
 
 PRIORITIES = frozenset({"Alta", "Baja", "Media", "Crítica"})
+# Horas corridas desde la creación: (primera respuesta, resolución).
+SLA_HOURS = {
+    "Crítica": (1, 4),
+    "Alta": (4, 8),
+    "Media": (8, 24),
+    "Baja": (24, 72),
+}
 CATEGORIES = frozenset({"Abierto", "Cerrado", "En proceso"})
 REQUIRED_FIELDS = ("category", "priority", "description")
 STATUS_OPEN = "abierto"
@@ -33,6 +41,7 @@ MAX_RESPONSE_LENGTH = 100
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db()
+    backfill_missing_due_dates(SLA_HOURS)
     yield
 
 
@@ -67,6 +76,8 @@ def ticket_json(row, responses=None) -> dict:
         "level": row["level"],
         "created_at": to_iso8601(row["created_at"]),
         "assignee": row["assignee"],
+        "first_response_due_at": to_iso8601(row["first_response_due_at"]),
+        "resolution_due_at": to_iso8601(row["resolution_due_at"]),
     }
     if responses is not None:
         payload["responses"] = [response_json(item) for item in responses]
@@ -128,6 +139,8 @@ def create_ticket(body: dict = Body(...), user: dict = Depends(current_user)):
         return reject(400, "prioridad inválida")
     if len(body["description"]) > MAX_DESCRIPTION_LENGTH:
         return reject(400, "la descripción supera los 100 caracteres")
+    created_at = datetime.now(timezone.utc)
+    first_hours, resolution_hours = SLA_HOURS[body["priority"]]
     row = insert_ticket(
         uuid.uuid4(),
         user["name"],
@@ -136,7 +149,9 @@ def create_ticket(body: dict = Body(...), user: dict = Depends(current_user)):
         body["description"],
         STATUS_OPEN,
         INITIAL_LEVEL,
-        datetime.now(timezone.utc),
+        created_at,
+        created_at + timedelta(hours=first_hours),
+        created_at + timedelta(hours=resolution_hours),
     )
     return JSONResponse(status_code=201, content=ticket_json(row))
 
